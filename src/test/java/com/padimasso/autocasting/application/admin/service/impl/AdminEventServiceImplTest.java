@@ -7,6 +7,7 @@ import com.padimasso.autocasting.application.events.dto.response.EventDetailsRes
 import com.padimasso.autocasting.application.events.mapper.EventMapper;
 import com.padimasso.autocasting.application.events.model.EventEntity;
 import com.padimasso.autocasting.application.events.repository.EventRepository;
+import com.padimasso.autocasting.application.events.service.EventExpirationService;
 import com.padimasso.autocasting.application.sitemetadata.model.EntryAccessOptionEntity;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
@@ -48,11 +49,14 @@ class AdminEventServiceImplTest {
     @Mock
     private EventRepository eventRepository;
 
+    @Mock
+    private EventExpirationService eventExpirationService;
+
     private AdminEventServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new AdminEventServiceImpl(eventRepository, new AdminEventMapper(), new EventMapper());
+        service = new AdminEventServiceImpl(eventRepository, new AdminEventMapper(), new EventMapper(), eventExpirationService);
     }
 
     private static EventEntity event(String slug, LocalDate start, LocalDate end) {
@@ -178,5 +182,15 @@ class AdminEventServiceImplTest {
 
         assertEquals(GENERAL_SLUG_REQUIRED, ex.getMessage());
         verifyNoInteractions(eventRepository);
+    }
+
+    @Test
+    void deleteExpiredEvents_delegatesWithTodayAndReturnsTheCount() {
+        when(eventExpirationService.deleteExpiredEvents(any(LocalDate.class))).thenReturn(3);
+
+        var response = service.deleteExpiredEvents();
+
+        assertEquals(3, response.deletedCount());
+        verify(eventExpirationService).deleteExpiredEvents(any(LocalDate.class));
     }
 }

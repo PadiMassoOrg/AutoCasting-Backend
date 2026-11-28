@@ -1,14 +1,18 @@
 package com.padimasso.autocasting.application.admin.service.impl;
 
+import com.padimasso.autocasting.application.admin.dto.response.AdminDeleteExpiredEventsResponse;
 import com.padimasso.autocasting.application.admin.dto.response.AdminEventRowResponse;
 import com.padimasso.autocasting.application.admin.mapper.AdminEventMapper;
 import com.padimasso.autocasting.application.admin.repository.specification.AdminEventSpecs;
 import com.padimasso.autocasting.application.admin.service.AdminEventService;
+import com.padimasso.autocasting.application.castings.util.CastingDeadlines;
 import com.padimasso.autocasting.application.common.dto.PageResponse;
 import com.padimasso.autocasting.application.events.dto.response.EventDetailsResponse;
 import com.padimasso.autocasting.application.events.mapper.EventMapper;
 import com.padimasso.autocasting.application.events.repository.EventRepository;
+import com.padimasso.autocasting.application.events.service.EventExpirationService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -22,11 +26,13 @@ import static com.padimasso.autocasting.exception.ErrorMessageKeys.GENERAL_SLUG_
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class AdminEventServiceImpl implements AdminEventService {
 
     private final EventRepository eventRepository;
     private final AdminEventMapper adminEventMapper;
     private final EventMapper eventMapper;
+    private final EventExpirationService eventExpirationService;
 
     @Override
     @Transactional(readOnly = true)
@@ -57,5 +63,13 @@ public class AdminEventServiceImpl implements AdminEventService {
         return eventRepository.findAdminBySlug(slug.trim())
             .map(eventMapper::toDetailsResponse)
             .orElseThrow(() -> new IllegalArgumentException(EVENTS_NOT_FOUND));
+    }
+
+    @Override
+    public AdminDeleteExpiredEventsResponse deleteExpiredEvents() {
+        var today = CastingDeadlines.today();
+        int deletedCount = eventExpirationService.deleteExpiredEvents(today);
+        log.info("Expired events cleanup executed. trigger=admin, date={}, deletedEvents={}", today, deletedCount);
+        return new AdminDeleteExpiredEventsResponse(deletedCount);
     }
 }

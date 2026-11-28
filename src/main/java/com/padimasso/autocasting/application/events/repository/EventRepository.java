@@ -19,9 +19,9 @@ public interface EventRepository extends SoftDeleteRepository<EventEntity, UUID>
     @Override
     Page<EventEntity> findAll(@Nullable Specification<EventEntity> spec, Pageable pageable);
 
-    // Images that must stay in storage: the ones of events that are neither deleted nor ended.
-    @Query("select e.imageUrl from EventEntity e where e.deleted = false and e.endDate >= :today")
-    List<String> findLiveImageUrls(@Param("today") LocalDate today);
+    // Events that ended before today and are not deleted yet: the ones the admin cleanup soft deletes.
+    @Query("select e from EventEntity e where e.deleted = false and e.endDate < :today")
+    List<EventEntity> findExpired(@Param("today") LocalDate today);
 
     // Same visibility rule as the catalog: not deleted, not owned by a suspended user and not ended yet.
     @Query("select e from EventEntity e join fetch e.entryAccess join e.user u where e.slug = :slug and e.deleted = false and u.suspended = false and e.endDate >= :today")

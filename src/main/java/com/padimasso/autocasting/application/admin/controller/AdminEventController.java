@@ -1,12 +1,10 @@
 package com.padimasso.autocasting.application.admin.controller;
 
+import com.padimasso.autocasting.application.admin.dto.response.AdminDeleteExpiredEventsResponse;
 import com.padimasso.autocasting.application.admin.dto.response.AdminEventRowResponse;
 import com.padimasso.autocasting.application.admin.service.AdminEventService;
 import com.padimasso.autocasting.application.common.dto.PageResponse;
 import com.padimasso.autocasting.application.events.dto.response.EventDetailsResponse;
-import com.padimasso.autocasting.application.events.dto.response.EventImageCleanupResponse;
-import com.padimasso.autocasting.application.events.dto.response.EventImageCleanupStatusResponse;
-import com.padimasso.autocasting.application.events.service.EventImageCleanupService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -21,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDate;
 
 import static com.padimasso.autocasting.config.AppConstants.ADMIN_EVENTS_API_URL;
-import static com.padimasso.autocasting.config.AppConstants.ADMIN_EVENTS_CLEANUP_IMAGES_API_URL;
+import static com.padimasso.autocasting.config.AppConstants.ADMIN_EVENTS_DELETE_EXPIRED_API_URL;
 import static com.padimasso.autocasting.config.AppConstants.ADMIN_EVENT_DETAILS_API_URL;
 
 @RestController
@@ -30,7 +28,6 @@ import static com.padimasso.autocasting.config.AppConstants.ADMIN_EVENT_DETAILS_
 public class AdminEventController {
 
     private final AdminEventService adminEventService;
-    private final EventImageCleanupService eventImageCleanupService;
 
     @Operation(
         summary = "List events (paginated)",
@@ -59,20 +56,14 @@ public class AdminEventController {
     }
 
     @Operation(
-        summary = "When the dead event images cleanup was last run",
+        summary = "Delete expired events",
+        description = "Soft deletes every event that ended before today (Buenos Aires date) and removes its uploaded image "
+            + "from storage. Placeholder images are never removed. Ended events are already hidden from the public "
+            + "catalog, so this only cleans up data and storage.",
         security = @SecurityRequirement(name = "bearerAuth")
     )
-    @GetMapping(ADMIN_EVENTS_CLEANUP_IMAGES_API_URL)
-    public EventImageCleanupStatusResponse lastCleanupRun() {
-        return eventImageCleanupService.lastRun();
-    }
-
-    @Operation(
-        summary = "Delete event images in storage that no live event uses (dry run by default); a real run saves its timestamp",
-        security = @SecurityRequirement(name = "bearerAuth")
-    )
-    @PostMapping(ADMIN_EVENTS_CLEANUP_IMAGES_API_URL)
-    public EventImageCleanupResponse cleanupEventImages(@RequestParam(defaultValue = "true") boolean dryRun) {
-        return eventImageCleanupService.cleanup(dryRun);
+    @PostMapping(ADMIN_EVENTS_DELETE_EXPIRED_API_URL)
+    public AdminDeleteExpiredEventsResponse deleteExpiredEvents() {
+        return adminEventService.deleteExpiredEvents();
     }
 }
