@@ -40,7 +40,7 @@
 --   * asd30: dado de baja por un admin (sin token ni envíos previos; "Lista de emails" = no)
 --   asd21/asd22/asd23 tienen token de baja fijo `seed-unsub-<usuario>` para probar el link
 --   /unsubscribe/<token> del Frontend (ej. /unsubscribe/seed-unsub-asd22).
--- - 22 events demo (2 terminados, 7 en curso, 13 futuros; FREE / PAY_AT_DOOR / ONLINE) con fechas relativas a hoy, para probar el catálogo público y su orden
+-- - 28 events demo (8 terminados, 7 en curso, 13 futuros; FREE / PAY_AT_DOOR / ONLINE) con fechas relativas a hoy, para probar el catálogo público, su orden y el botón de Admin "Eliminar eventos terminados"
 --
 -- - los employers seed no tienen logo (image_url NULL); las fotos de talent usan URLs externas (Pexels).
 --   El seed no escribe URLs de Supabase Storage.
@@ -73,7 +73,7 @@ BEGIN
 -- - cada role de casting PUBLISHED recibe entre 3 y 16 applicants (distribución determinística)
 -- - asd@asd.com (dual-mode) aplica a 15 castings PUBLISHED distintos como talent
 -- - legal_acceptances para current TERMS + PRIVACY (locale=es) en los usuarios seed
--- - 22 events demo (2 terminados, 7 en curso, 13 futuros; FREE / PAY_AT_DOOR / ONLINE) con fechas relativas a hoy, para probar el catálogo público y su orden
+-- - 28 events demo (8 terminados, 7 en curso, 13 futuros; FREE / PAY_AT_DOOR / ONLINE) con fechas relativas a hoy, para probar el catálogo público, su orden y el botón de Admin "Eliminar eventos terminados"
 --
 -- Reejecutable (idempotente) en cualquier momento, con backend levantado o no.
 -- ============================================================
@@ -1586,8 +1586,9 @@ ON CONFLICT (casting_role_id, skill_id) DO NOTHING;
 
 -- ------------------------------------------------------------
 -- 3.5) Eventos demo (módulo Events, AI-92). Owner = user (cualquier modo), no profile.
---    22 eventos para probar el orden del catálogo público (solo end_date >= hoy, nunca eventos pasados):
---      * 2 terminados (no existen para nadie: ni en el catálogo ni por slug, que responde 404),
+--    28 eventos para probar el orden del catálogo público (solo end_date >= hoy, nunca eventos pasados):
+--      * 8 terminados (no existen para nadie: ni en el catálogo ni por slug, que responde 404; el Admin
+--        los lista hasta que se usa "Eliminar eventos terminados", que los marca deleted = true),
 --        7 en curso (start <= hoy <= end) y 13 futuros.
 --      * Orden esperado del catálogo: primero lo que está en curso o empieza hoy, por fin más cercano
 --        ("última oportunidad"); después los futuros por fecha de inicio. Empates: fin más cercano y, si
@@ -1623,6 +1624,12 @@ SELECT
 FROM (VALUES
   ('asd1@asd.com', 'Ciclo de cortometrajes independientes', 'PAY_AT_DOOR', NULL::text, -45, -40, 2400, 'Mar-Dom 21:00hs', 'Cine Gaumont, Buenos Aires', 'Terminó hace semanas: no debe verse en el catálogo por defecto.'),
   ('asd@asd.com', 'Muestra de escenas — Taller de actuación', 'FREE', NULL::text, -6, -1, 500, 'Ver-Dom 19:00hs', 'Teatro del Abasto, Buenos Aires', 'Terminó ayer: tampoco aparece por defecto.'),
+  ('asd2@asd.com', 'Festival de cine de verano', 'ONLINE', 'instagram.com', -200, -190, 5000, 'Todos los días 21:00hs', 'Anfiteatro Municipal, Mar del Plata', 'Terminó hace meses.'),
+  ('asd3@asd.com', 'Seminario intensivo de clown', 'PAY_AT_DOOR', NULL::text, -95, -93, 2300, NULL::text, 'Espacio Callejón, Buenos Aires', NULL::text),
+  ('asd4@asd.com', 'Audición abierta para coro', 'FREE', NULL::text, -60, -60, 1500, 'Sáb 10:00hs', 'Teatro Colón, Buenos Aires', 'Audición de un solo día.'),
+  ('asd10@asd.com', 'Ciclo de lecturas en voz alta', 'FREE', NULL::text, -21, -14, 600, 'Lun-Dom 18:00hs', 'Biblioteca Nacional, Buenos Aires', NULL::text),
+  ('asd20@asd.com', 'Taller de maquillaje para escena', 'ONLINE', 'instagram.com', -9, -8, 250, 'Sáb-Dom 15:00hs', 'Estudio Sur, Córdoba', 'Dos jornadas prácticas.'),
+  ('asd1@asd.com', 'Función única de teatro leído', 'PAY_AT_DOOR', NULL::text, -2, -2, 80, 'Anteayer 20:00hs', 'Sala Hugo del Carril, Rosario', NULL::text),
   ('asd10@asd.com', 'Maratón de casting para publicidad', 'FREE', NULL::text, -10, 0, 300, 'Todos los días 10:00-18:00hs', 'Estudios Pampa, Buenos Aires', NULL::text),
   ('asd1@asd.com', 'Temporada de "Medea" en el Teatro Cervantes', 'PAY_AT_DOOR', NULL::text, -30, 1, 700, 'Jueves a Domingos 20:30hs', 'Teatro Cervantes, Buenos Aires', 'Última función mañana.'),
   ('asd2@asd.com', 'Ciclo de cine argentino', 'ONLINE', 'instagram.com', -3, 3, 50, NULL::text, 'Cine Gaumont, Buenos Aires', 'Entradas anticipadas online.'),
@@ -1785,8 +1792,8 @@ IF (
   FROM public.events e
   JOIN tmp_seed_user_ids u ON u.user_id = e.user_id
   WHERE e.deleted = false
-) <> 22 THEN
-  RAISE EXCEPTION 'Seed inválido: cantidad de events seed distinta de 22';
+) <> 28 THEN
+  RAISE EXCEPTION 'Seed inválido: cantidad de events seed distinta de 28';
 END IF;
 
 IF (
@@ -1794,8 +1801,8 @@ IF (
   FROM public.events e
   JOIN tmp_seed_user_ids u ON u.user_id = e.user_id
   WHERE e.deleted = false
-) <> 2 THEN
-  RAISE EXCEPTION 'Seed inválido: events terminados esperados (2) no coinciden';
+) <> 8 THEN
+  RAISE EXCEPTION 'Seed inválido: events terminados esperados (8) no coinciden';
 END IF;
 
 IF (
@@ -1835,7 +1842,7 @@ IF (
   RAISE EXCEPTION 'Seed inválido: events seed deben mezclar con y sin description';
 END IF;
 
--- La regla "ticket_url solo para acceso ONLINE" ya no la impone la base (V61): se valida acá para el seed.
+-- La regla "ticket_url solo para acceso ONLINE" no la impone la base (V64): se valida acá para el seed.
 IF (
   SELECT COUNT(*)
   FROM public.events e
