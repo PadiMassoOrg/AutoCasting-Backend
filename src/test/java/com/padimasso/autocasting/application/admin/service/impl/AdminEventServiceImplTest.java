@@ -9,6 +9,7 @@ import com.padimasso.autocasting.application.events.model.EventEntity;
 import com.padimasso.autocasting.application.events.repository.EventRepository;
 import com.padimasso.autocasting.application.events.service.EventExpirationService;
 import com.padimasso.autocasting.application.sitemetadata.model.EntryAccessOptionEntity;
+import com.padimasso.autocasting.application.sitemetadata.model.EventTypeOptionEntity;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Root;
@@ -65,10 +66,16 @@ class AdminEventServiceImplTest {
         access.setStringCode("sitemetadata.entry_access.free");
         access.setCategoryStringCode("sitemetadata.entry_access");
 
+        EventTypeOptionEntity type = new EventTypeOptionEntity();
+        type.setId(UUID.randomUUID());
+        type.setStringCode("sitemetadata.event_type.theatre");
+        type.setCategoryStringCode("sitemetadata.event_type");
+
         return EventEntity.builder()
             .id(UUID.randomUUID())
             .slug(slug)
             .name("Muestra de teatro")
+            .eventType(type)
             .entryAccess(access)
             .startDate(start)
             .endDate(end)
@@ -95,12 +102,14 @@ class AdminEventServiceImplTest {
         when(eventRepository.findAll(anySpec(), any(Pageable.class)))
             .thenReturn(new PageImpl<>(List.of(ended), PageRequest.of(0, 20), 41));
 
-        PageResponse<AdminEventRowResponse> response = service.listEvents(0, 20, null, null, null);
+        PageResponse<AdminEventRowResponse> response = service.listEvents(0, 20, null, null, null, null);
 
         AdminEventRowResponse row = response.items().getFirst();
         assertEquals(ended.getId(), row.id());
         assertEquals("E-ENDED01", row.slug());
         assertEquals("Muestra de teatro", row.name());
+        assertEquals(ended.getEventType().getId(), row.eventType().id());
+        assertEquals("sitemetadata.event_type.theatre", row.eventType().stringCode());
         assertEquals(LocalDate.of(2026, 1, 1), row.startDate());
         assertEquals(LocalDate.of(2026, 1, 2), row.endDate());
         assertEquals(41L, response.totalElements());
@@ -112,7 +121,7 @@ class AdminEventServiceImplTest {
     void listEvents_newestCreatedFirstAndClampsPageAndSize() {
         when(eventRepository.findAll(anySpec(), any(Pageable.class))).thenReturn(new PageImpl<>(List.of()));
 
-        service.listEvents(-3, 500, "teatro", null, null);
+        service.listEvents(-3, 500, "teatro", null, null, null);
 
         Pageable pageable = capturePageable();
         assertEquals(0, pageable.getPageNumber());
@@ -129,7 +138,7 @@ class AdminEventServiceImplTest {
         CriteriaQuery<?> query = mock(CriteriaQuery.class);
 
         // An inverted window is the only one that is observable without a persistence context: it matches nothing.
-        service.listEvents(0, 20, null, LocalDate.of(2026, 10, 20), LocalDate.of(2026, 10, 12));
+        service.listEvents(0, 20, null, LocalDate.of(2026, 10, 20), LocalDate.of(2026, 10, 12), null);
         ArgumentCaptor<Specification<EventEntity>> inverted = ArgumentCaptor.forClass(Specification.class);
         verify(eventRepository).findAll(inverted.capture(), any(Pageable.class));
         inverted.getValue().toPredicate(root, query, cb);
@@ -145,7 +154,7 @@ class AdminEventServiceImplTest {
         Root<EventEntity> root = mock(Root.class);
         CriteriaQuery<?> query = mock(CriteriaQuery.class);
 
-        service.listEvents(0, 20, null, null, null);
+        service.listEvents(0, 20, null, null, null, null);
         ArgumentCaptor<Specification<EventEntity>> spec = ArgumentCaptor.forClass(Specification.class);
         verify(eventRepository).findAll(spec.capture(), any(Pageable.class));
         spec.getValue().toPredicate(root, query, cb);

@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequiredArgsConstructor
@@ -30,9 +32,10 @@ public class EventController {
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "8") int size,
         @RequestParam(required = false) LocalDate dateFrom,
-        @RequestParam(required = false) LocalDate dateTo
+        @RequestParam(required = false) LocalDate dateTo,
+        @RequestParam(required = false, name = "eventTypeId") List<UUID> eventTypeIds
     ) {
-        return eventService.search(new EventFilter(dateFrom, dateTo), page, size);
+        return eventService.search(new EventFilter(dateFrom, dateTo, eventTypeIds), page, size);
     }
 
     @Operation(summary = "Get a public event by slug")

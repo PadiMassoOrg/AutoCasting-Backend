@@ -29,6 +29,7 @@ public record SiteMetadataResponse(
     List<SiteMetadataObject> roleTypeOptions,
     List<SiteMetadataObject> castingApplicationStatusOptions,
     List<SiteMetadataObject> proposalTypeOptions,
-    List<SiteMetadataObject> entryAccessOptions
+    List<SiteMetadataObject> entryAccessOptions,
+    List<SiteMetadataObject> eventTypeOptions
 ) {
 }

@@ -6,6 +6,7 @@ import com.padimasso.autocasting.application.events.dto.response.EventCardRespon
 import com.padimasso.autocasting.application.events.dto.response.EventDetailsResponse;
 import com.padimasso.autocasting.application.events.mapper.EventMapper;
 import com.padimasso.autocasting.application.sitemetadata.model.EntryAccessOptionEntity;
+import com.padimasso.autocasting.application.sitemetadata.model.EventTypeOptionEntity;
 import com.padimasso.autocasting.application.events.model.EventEntity;
 import com.padimasso.autocasting.application.events.repository.EventRepository;
 import com.padimasso.autocasting.application.shared.web.SliceResponse;
@@ -58,11 +59,20 @@ class EventServiceImplTest {
         return option;
     }
 
+    private static EventTypeOptionEntity type(String code) {
+        EventTypeOptionEntity option = new EventTypeOptionEntity();
+        option.setId(UUID.randomUUID());
+        option.setStringCode("sitemetadata.event_type." + code);
+        option.setCategoryStringCode("sitemetadata.event_type");
+        return option;
+    }
+
     private static EventEntity event(String name, EntryAccessOptionEntity access, LocalDate start, LocalDate end) {
         return EventEntity.builder()
             .id(UUID.randomUUID())
             .slug("E-" + name.hashCode())
             .name(name)
+            .eventType(type("theatre"))
             .entryAccess(access)
             .startDate(start)
             .endDate(end)
@@ -90,7 +100,7 @@ class EventServiceImplTest {
         when(eventRepository.findAll(anySpec(), any(Pageable.class)))
             .thenReturn(new PageImpl<>(List.of(first, second), PageRequest.of(0, 2), 5));
 
-        SliceResponse<EventCardResponse> response = service.search(new EventFilter(null, null), 0, 2);
+        SliceResponse<EventCardResponse> response = service.search(new EventFilter(null, null, null), 0, 2);
 
         assertEquals(2, response.items().size());
         assertEquals(first.getId(), response.items().getFirst().id());
@@ -125,7 +135,7 @@ class EventServiceImplTest {
         when(eventRepository.findAll(anySpec(), any(Pageable.class)))
             .thenReturn(new PageImpl<>(List.of()));
 
-        service.search(new EventFilter(null, null), 0, 8);
+        service.search(new EventFilter(null, null, null), 0, 8);
 
         assertFalse(capturePageable().getSort().isSorted());
     }
@@ -135,7 +145,7 @@ class EventServiceImplTest {
         when(eventRepository.findAll(anySpec(), any(Pageable.class)))
             .thenReturn(new PageImpl<>(List.of()));
 
-        service.search(new EventFilter(null, null), 0, 500);
+        service.search(new EventFilter(null, null, null), 0, 500);
 
         assertEquals(MAX_PAGE_SIZE, capturePageable().getPageSize());
     }
@@ -145,7 +155,7 @@ class EventServiceImplTest {
         when(eventRepository.findAll(anySpec(), any(Pageable.class)))
             .thenReturn(new PageImpl<>(List.of()));
 
-        service.search(new EventFilter(null, null), 0, 0);
+        service.search(new EventFilter(null, null, null), 0, 0);
 
         assertEquals(1, capturePageable().getPageSize());
     }
@@ -160,6 +170,8 @@ class EventServiceImplTest {
 
         assertEquals(event.getId(), response.id());
         assertEquals(event.getSlug(), response.slug());
+        assertEquals(event.getEventType().getId(), response.eventType().id());
+        assertEquals("sitemetadata.event_type.theatre", response.eventType().stringCode());
         assertEquals(event.getEntryAccess().getId(), response.entryAccess().id());
         assertEquals("sitemetadata.entry_access.online", response.entryAccess().stringCode());
         assertEquals("https://example.com/tickets/1", response.ticketUrl());

@@ -7,7 +7,9 @@ import jakarta.persistence.criteria.*;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
+import java.util.UUID;
 
 public final class EventSpecs {
 
@@ -39,7 +41,24 @@ public final class EventSpecs {
             spec = spec.and((root, query, cb) -> cb.lessThanOrEqualTo(root.get("startDate"), dateTo));
         }
 
+        if (filter != null && filter.eventTypeIds() != null && !filter.eventTypeIds().isEmpty()) {
+            spec = spec.and(hasEventType(filter.eventTypeIds()));
+        }
+
         return spec;
+    }
+
+    public static Specification<EventEntity> hasEventType(Collection<UUID> eventTypeIds) {
+        return (root, query, cb) -> root.get("eventType").get("id").in(eventTypeIds);
+    }
+
+    public static Specification<EventEntity> fetchEventType() {
+        return (root, query, cb) -> {
+            if (query != null && !Long.class.equals(query.getResultType()) && !long.class.equals(query.getResultType())) {
+                root.fetch("eventType", JoinType.LEFT);
+            }
+            return null;
+        };
     }
 
     // Catalog order: events running today first, by soonest end ("last chance"), then upcoming events by start

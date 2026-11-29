@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
 
 import static com.padimasso.autocasting.config.AppConstants.ADMIN_EVENTS_API_URL;
 import static com.padimasso.autocasting.config.AppConstants.ADMIN_EVENTS_DELETE_EXPIRED_API_URL;
@@ -40,9 +42,11 @@ public class AdminEventController {
         @Parameter(description = "Page size.") @RequestParam(defaultValue = "20") int size,
         @Parameter(description = "Free text search over event name and slug.") @RequestParam(required = false) String q,
         @Parameter(description = "Only events that end on or after this date.") @RequestParam(required = false) LocalDate dateFrom,
-        @Parameter(description = "Only events that start on or before this date.") @RequestParam(required = false) LocalDate dateTo
+        @Parameter(description = "Only events that start on or before this date.") @RequestParam(required = false) LocalDate dateTo,
+        @Parameter(description = "Event type IDs (sitemetadata).") @RequestParam(required = false, name = "eventTypeId")
+        List<UUID> eventTypeIds
     ) {
-        return adminEventService.listEvents(page, size, q, dateFrom, dateTo);
+        return adminEventService.listEvents(page, size, q, dateFrom, dateTo, eventTypeIds);
     }
 
     @Operation(

@@ -35,7 +35,7 @@ public class EventServiceImpl implements EventService {
         int ps = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
 
         LocalDate today = CastingDeadlines.today();
-        var spec = EventSpecs.fromFilter(filter, today).and(EventSpecs.catalogOrder(today));
+        var spec = EventSpecs.fromFilter(filter, today).and(EventSpecs.fetchEventType()).and(EventSpecs.catalogOrder(today));
 
         // Unsorted on purpose: the catalog order is applied by EventSpecs.catalogOrder.
         var result = eventRepository.findAll(spec, PageRequest.of(page, ps));

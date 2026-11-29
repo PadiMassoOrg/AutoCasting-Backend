@@ -3,6 +3,7 @@ package com.padimasso.autocasting.application.events.model;
 import com.padimasso.autocasting.application.auth.model.UserEntity;
 import com.padimasso.autocasting.application.common.model.AuditableEntity;
 import com.padimasso.autocasting.application.sitemetadata.model.EntryAccessOptionEntity;
+import com.padimasso.autocasting.application.sitemetadata.model.EventTypeOptionEntity;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
@@ -39,6 +40,11 @@ public class EventEntity extends AuditableEntity {
     @NotBlank(message = "events.name.required")
     @Column(nullable = false, length = 120)
     private String name;
+
+    @NotNull(message = "events.event_type.required")
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "event_type_option_id", nullable = false)
+    private EventTypeOptionEntity eventType;
 
     @NotNull(message = "events.entry_access.required")
     @ManyToOne(fetch = FetchType.LAZY)

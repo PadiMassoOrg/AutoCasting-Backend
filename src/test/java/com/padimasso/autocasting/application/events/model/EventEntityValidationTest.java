@@ -1,6 +1,7 @@
 package com.padimasso.autocasting.application.events.model;
 
 import com.padimasso.autocasting.application.sitemetadata.model.EntryAccessOptionEntity;
+import com.padimasso.autocasting.application.sitemetadata.model.EventTypeOptionEntity;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import org.junit.jupiter.api.Test;
@@ -25,9 +26,17 @@ class EventEntityValidationTest {
         return option;
     }
 
+    private static EventTypeOptionEntity type() {
+        EventTypeOptionEntity option = new EventTypeOptionEntity();
+        option.setId(UUID.randomUUID());
+        option.setStringCode("sitemetadata.event_type.theatre");
+        return option;
+    }
+
     private static EventEntity.EventEntityBuilder valid() {
         return EventEntity.builder()
             .name("Muestra de teatro")
+            .eventType(type())
             .entryAccess(access("free"))
             .startDate(START)
             .endDate(END)
@@ -57,6 +66,11 @@ class EventEntityValidationTest {
     @Test
     void name_missing_isRejected() {
         assertEquals(List.of("events.name.required"), violations(valid().name(null).build()));
+    }
+
+    @Test
+    void eventType_missing_isRejected() {
+        assertEquals(List.of("events.event_type.required"), violations(valid().eventType(null).build()));
     }
 
     @Test

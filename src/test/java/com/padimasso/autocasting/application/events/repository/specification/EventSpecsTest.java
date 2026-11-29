@@ -5,6 +5,7 @@ import com.padimasso.autocasting.application.events.model.EventEntity;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Order;
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
@@ -15,10 +16,13 @@ import org.mockito.ArgumentCaptor;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -101,7 +105,7 @@ class EventSpecsTest {
         Predicate matchesNothing = mock(Predicate.class);
         when(cb.disjunction()).thenReturn(matchesNothing);
 
-        var predicate = EventSpecs.fromFilter(new EventFilter(null, TODAY.minusDays(1)), TODAY).toPredicate(root, query, cb);
+        var predicate = EventSpecs.fromFilter(new EventFilter(null, TODAY.minusDays(1), null), TODAY).toPredicate(root, query, cb);
 
         assertEquals(matchesNothing, predicate);
     }
@@ -111,9 +115,35 @@ class EventSpecsTest {
         Predicate matchesNothing = mock(Predicate.class);
         when(cb.disjunction()).thenReturn(matchesNothing);
 
-        var predicate = EventSpecs.fromFilter(new EventFilter(TODAY.minusDays(30), TODAY.minusDays(10)), TODAY)
+        var predicate = EventSpecs.fromFilter(new EventFilter(TODAY.minusDays(30), TODAY.minusDays(10), null), TODAY)
             .toPredicate(root, query, cb);
 
         assertEquals(matchesNothing, predicate);
+    }
+
+    @Test
+    void hasEventType_matchesEventsWhoseTypeIsAmongTheGivenIds() {
+        List<UUID> ids = List.of(UUID.randomUUID(), UUID.randomUUID());
+        Path typePath = mock(Path.class);
+        Path typeIdPath = mock(Path.class);
+        Predicate inIds = mock(Predicate.class);
+        when(root.get("eventType")).thenReturn(typePath);
+        when(typePath.get("id")).thenReturn(typeIdPath);
+        when(typeIdPath.in(ids)).thenReturn(inIds);
+
+        assertEquals(inIds, EventSpecs.hasEventType(ids).toPredicate(root, query, cb));
+    }
+
+    @Test
+    void fetchEventType_fetchesTheTypeForRowsButNotForTheCountQuery() {
+        when(query.getResultType()).thenReturn((Class) EventEntity.class);
+        EventSpecs.fetchEventType().toPredicate(root, query, cb);
+        verify(root).fetch("eventType", JoinType.LEFT);
+
+        Root<EventEntity> countRoot = mock(Root.class);
+        CriteriaQuery<Long> countQuery = mock(CriteriaQuery.class);
+        when(countQuery.getResultType()).thenReturn(Long.class);
+        EventSpecs.fetchEventType().toPredicate(countRoot, (CriteriaQuery) countQuery, cb);
+        verify(countRoot, never()).fetch(anyString(), any(JoinType.class));
     }
 }

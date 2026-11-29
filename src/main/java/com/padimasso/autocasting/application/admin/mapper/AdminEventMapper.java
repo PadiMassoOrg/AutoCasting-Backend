@@ -8,6 +8,8 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
+import static com.padimasso.autocasting.application.talent.mapper.TalentProfileMapper.mapToSiteMetadataObject;
+
 @Component
 public class AdminEventMapper {
 
@@ -16,6 +18,7 @@ public class AdminEventMapper {
             event.getId(),
             event.getSlug(),
             event.getName(),
+            mapToSiteMetadataObject(event.getEventType()),
             event.getStartDate(),
             event.getEndDate()
         );

@@ -47,6 +47,7 @@ public class SiteMetadataServiceImpl implements SiteMetadataService {
     private final CastingApplicationStatusOptionRepository castingApplicationStatusOptionRepository;
     private final ProposalTypeOptionRepository proposalTypeOptionRepository;
     private final EntryAccessOptionRepository entryAccessOptionRepository;
+    private final EventTypeOptionRepository eventTypeOptionRepository;
 
     public SiteMetadataResponse getSiteMetadata() {
         var version = computeVersion();
@@ -72,6 +73,7 @@ public class SiteMetadataServiceImpl implements SiteMetadataService {
         var foundCastingApplicationStatusOptionEntities = castingApplicationStatusOptionRepository.findAll();
         var foundProposalTypeOptionEntities = proposalTypeOptionRepository.findAll();
         var foundEntryAccessOptionEntities = entryAccessOptionRepository.findAll();
+        var foundEventTypeOptionEntities = eventTypeOptionRepository.findAll(Sort.by(Sort.Direction.ASC, "createdAt"));
 
         return new SiteMetadataResponse(
             version,
@@ -96,7 +98,8 @@ public class SiteMetadataServiceImpl implements SiteMetadataService {
             mapToSiteMetadataObject(foundRoleTypeOptionEntities),
             mapToSiteMetadataObject(foundCastingApplicationStatusOptionEntities),
             mapToSiteMetadataObject(foundProposalTypeOptionEntities),
-            mapToSiteMetadataObject(foundEntryAccessOptionEntities)
+            mapToSiteMetadataObject(foundEntryAccessOptionEntities),
+            mapToSiteMetadataObject(foundEventTypeOptionEntities)
         );
     }
 
@@ -161,7 +164,8 @@ public class SiteMetadataServiceImpl implements SiteMetadataService {
             "roleType:" + roleTypeOptionRepository.count() + ":" + ts(roleTypeOptionRepository.findMaxModifiedAt()),
             "castingApplicationStatus:" + castingApplicationStatusOptionRepository.count() + ":" + ts(castingApplicationStatusOptionRepository.findMaxModifiedAt()),
             "proposalType:" + proposalTypeOptionRepository.count() + ":" + ts(proposalTypeOptionRepository.findMaxModifiedAt()),
-            "entryAccess:" + entryAccessOptionRepository.count() + ":" + ts(entryAccessOptionRepository.findMaxModifiedAt())
+            "entryAccess:" + entryAccessOptionRepository.count() + ":" + ts(entryAccessOptionRepository.findMaxModifiedAt()),
+            "eventType:" + eventTypeOptionRepository.count() + ":" + ts(eventTypeOptionRepository.findMaxModifiedAt())
         );
         return sha256(parts);
     }

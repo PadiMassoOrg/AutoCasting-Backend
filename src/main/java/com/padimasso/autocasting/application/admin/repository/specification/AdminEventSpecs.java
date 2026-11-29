@@ -4,7 +4,9 @@ import com.padimasso.autocasting.application.events.model.EventEntity;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.Locale;
+import java.util.UUID;
 
 public final class AdminEventSpecs {
 
@@ -40,6 +42,11 @@ public final class AdminEventSpecs {
         };
     }
 
+    public static Specification<EventEntity> hasEventType(Collection<UUID> eventTypeIds) {
+        return (root, query, cb) -> root.get("eventType").get("id").in(eventTypeIds);
+    }
+
+    // The list shows each event's type: fetch it with the rows (not in the count query) to avoid one query per row.
     // Wildcards typed by the admin are matched literally.
     static String toLikePattern(String token) {
         String s = token.toLowerCase(Locale.ROOT).trim();

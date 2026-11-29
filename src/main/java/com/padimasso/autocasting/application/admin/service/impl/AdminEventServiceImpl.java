@@ -4,6 +4,7 @@ import com.padimasso.autocasting.application.admin.dto.response.AdminDeleteExpir
 import com.padimasso.autocasting.application.admin.dto.response.AdminEventRowResponse;
 import com.padimasso.autocasting.application.admin.mapper.AdminEventMapper;
 import com.padimasso.autocasting.application.admin.repository.specification.AdminEventSpecs;
+import com.padimasso.autocasting.application.events.repository.specification.EventSpecs;
 import com.padimasso.autocasting.application.admin.service.AdminEventService;
 import com.padimasso.autocasting.application.castings.util.CastingDeadlines;
 import com.padimasso.autocasting.application.common.dto.PageResponse;
@@ -19,6 +20,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
 
 import static com.padimasso.autocasting.config.AppConstants.MAX_PAGE_SIZE;
 import static com.padimasso.autocasting.exception.ErrorMessageKeys.EVENTS_NOT_FOUND;
@@ -36,14 +39,19 @@ public class AdminEventServiceImpl implements AdminEventService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<AdminEventRowResponse> listEvents(int page, int size, String q, LocalDate dateFrom, LocalDate dateTo) {
+    public PageResponse<AdminEventRowResponse> listEvents(
+        int page, int size, String q, LocalDate dateFrom, LocalDate dateTo, List<UUID> eventTypeIds
+    ) {
         int normalizedSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
         int normalizedPage = Math.max(page, 0);
 
         var pageable = PageRequest.of(normalizedPage, normalizedSize, Sort.by(Sort.Direction.DESC, "createdAt", "id"));
-        var spec = AdminEventSpecs.fromSearchText(q);
+        var spec = AdminEventSpecs.fromSearchText(q).and(EventSpecs.fetchEventType());
         if (dateFrom != null || dateTo != null) {
             spec = spec.and(AdminEventSpecs.overlapsDateWindow(dateFrom, dateTo));
+        }
+        if (eventTypeIds != null && !eventTypeIds.isEmpty()) {
+            spec = spec.and(AdminEventSpecs.hasEventType(eventTypeIds));
         }
 
         var result = eventRepository.findAll(spec, pageable);

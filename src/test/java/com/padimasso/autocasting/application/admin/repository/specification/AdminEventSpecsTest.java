@@ -11,6 +11,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
@@ -100,5 +102,18 @@ class AdminEventSpecsTest {
     @Test
     void toLikePattern_escapesTheEscapeCharacterItself() {
         assertEquals("%a\\\\b%", AdminEventSpecs.toLikePattern("a\\b"));
+    }
+
+    @Test
+    void hasEventType_matchesEventsWhoseTypeIsAmongTheGivenIds() {
+        List<UUID> ids = List.of(UUID.randomUUID());
+        Path typePath = mock(Path.class);
+        Path typeIdPath = mock(Path.class);
+        Predicate inIds = mock(Predicate.class);
+        when(root.get("eventType")).thenReturn(typePath);
+        when(typePath.get("id")).thenReturn(typeIdPath);
+        when(typeIdPath.in(ids)).thenReturn(inIds);
+
+        assertEquals(inIds, AdminEventSpecs.hasEventType(ids).toPredicate(root, query, cb));
     }
 }

@@ -9,6 +9,7 @@ public record EventDetailsResponse(
     UUID id,
     String slug,
     String name,
+    SiteMetadataObject eventType,
     SiteMetadataObject entryAccess,
     String ticketUrl,
     LocalDate startDate,
