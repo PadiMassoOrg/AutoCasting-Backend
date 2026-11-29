@@ -135,6 +135,19 @@ class EventSpecsTest {
     }
 
     @Test
+    void ownedBy_matchesEventsCreatedByTheGivenUser() {
+        UUID userId = UUID.randomUUID();
+        Path userPath = mock(Path.class);
+        Path userIdPath = mock(Path.class);
+        Predicate isOwner = mock(Predicate.class);
+        when(root.get("user")).thenReturn(userPath);
+        when(userPath.get("id")).thenReturn(userIdPath);
+        when(cb.equal(userIdPath, userId)).thenReturn(isOwner);
+
+        assertEquals(isOwner, EventSpecs.ownedBy(userId).toPredicate(root, query, cb));
+    }
+
+    @Test
     void fetchEventType_fetchesTheTypeForRowsButNotForTheCountQuery() {
         when(query.getResultType()).thenReturn((Class) EventEntity.class);
         EventSpecs.fetchEventType().toPredicate(root, query, cb);

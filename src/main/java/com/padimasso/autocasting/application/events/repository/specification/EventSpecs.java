@@ -52,6 +52,10 @@ public final class EventSpecs {
         return (root, query, cb) -> root.get("eventType").get("id").in(eventTypeIds);
     }
 
+    public static Specification<EventEntity> ownedBy(UUID userId) {
+        return (root, query, cb) -> cb.equal(root.get("user").get("id"), userId);
+    }
+
     public static Specification<EventEntity> fetchEventType() {
         return (root, query, cb) -> {
             if (query != null && !Long.class.equals(query.getResultType()) && !long.class.equals(query.getResultType())) {

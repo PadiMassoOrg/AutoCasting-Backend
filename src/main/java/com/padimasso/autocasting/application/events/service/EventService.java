@@ -8,5 +8,7 @@ import com.padimasso.autocasting.application.shared.web.SliceResponse;
 public interface EventService {
     SliceResponse<EventCardResponse> search(EventFilter filter, int page, int size);
 
+    SliceResponse<EventCardResponse> searchMine(EventFilter filter, int page, int size);
+
     EventDetailsResponse getBySlug(String slug);
 }

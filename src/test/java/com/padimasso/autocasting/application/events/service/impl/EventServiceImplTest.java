@@ -1,5 +1,7 @@
 package com.padimasso.autocasting.application.events.service.impl;
 
+import com.padimasso.autocasting.application.auth.context.AuthContext;
+import com.padimasso.autocasting.application.auth.model.UserEntity;
 import com.padimasso.autocasting.application.castings.util.CastingDeadlines;
 import com.padimasso.autocasting.application.events.dto.EventFilter;
 import com.padimasso.autocasting.application.events.dto.response.EventCardResponse;
@@ -10,6 +12,7 @@ import com.padimasso.autocasting.application.sitemetadata.model.EventTypeOptionE
 import com.padimasso.autocasting.application.events.model.EventEntity;
 import com.padimasso.autocasting.application.events.repository.EventRepository;
 import com.padimasso.autocasting.application.shared.web.SliceResponse;
+import com.padimasso.autocasting.exception.ApiException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -27,6 +30,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static com.padimasso.autocasting.config.AppConstants.MAX_PAGE_SIZE;
+import static com.padimasso.autocasting.exception.ErrorMessageKeys.AUTH_NOT_AUTHENTICATED;
 import static com.padimasso.autocasting.exception.ErrorMessageKeys.EVENTS_NOT_FOUND;
 import static com.padimasso.autocasting.exception.ErrorMessageKeys.GENERAL_SLUG_REQUIRED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -35,6 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -44,11 +49,14 @@ class EventServiceImplTest {
     @Mock
     private EventRepository eventRepository;
 
+    @Mock
+    private AuthContext authContext;
+
     private EventServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new EventServiceImpl(eventRepository, new EventMapper());
+        service = new EventServiceImpl(eventRepository, new EventMapper(), authContext);
     }
 
     private static EntryAccessOptionEntity access(String code) {
@@ -158,6 +166,48 @@ class EventServiceImplTest {
         service.search(new EventFilter(null, null, null), 0, 0);
 
         assertEquals(1, capturePageable().getPageSize());
+    }
+
+    @Test
+    void searchMine_resolvesTheAuthenticatedUserAndMapsTheirEventsToCards() {
+        UserEntity owner = new UserEntity();
+        owner.setId(UUID.randomUUID());
+        when(authContext.getCurrentUserOrThrow()).thenReturn(owner);
+        EventEntity mine = event("Mi muestra", access("free"), LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 3));
+        when(eventRepository.findAll(anySpec(), any(Pageable.class)))
+            .thenReturn(new PageImpl<>(List.of(mine), PageRequest.of(0, 8), 1));
+
+        SliceResponse<EventCardResponse> response = service.searchMine(new EventFilter(null, null, null), 0, 8);
+
+        verify(authContext).getCurrentUserOrThrow();
+        assertEquals(1, response.items().size());
+        assertEquals(mine.getSlug(), response.items().getFirst().slug());
+        assertFalse(response.hasNext());
+        assertEquals(1L, response.totalCount());
+    }
+
+    @Test
+    void searchMine_clampsPageSizeAndKeepsTheCatalogOrderInTheSpecification() {
+        UserEntity owner = new UserEntity();
+        owner.setId(UUID.randomUUID());
+        when(authContext.getCurrentUserOrThrow()).thenReturn(owner);
+        when(eventRepository.findAll(anySpec(), any(Pageable.class)))
+            .thenReturn(new PageImpl<>(List.of()));
+
+        service.searchMine(null, 0, 500);
+
+        Pageable pageable = capturePageable();
+        assertEquals(MAX_PAGE_SIZE, pageable.getPageSize());
+        assertFalse(pageable.getSort().isSorted());
+    }
+
+    @Test
+    void searchMine_withoutAnAuthenticatedUser_failsBeforeQueryingEvents() {
+        when(authContext.getCurrentUserOrThrow()).thenThrow(ApiException.unauthorized(AUTH_NOT_AUTHENTICATED));
+
+        assertThrows(ApiException.class, () -> service.searchMine(null, 0, 8));
+
+        verify(eventRepository, never()).findAll(anySpec(), any(Pageable.class));
     }
 
     @Test

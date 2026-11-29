@@ -20,7 +20,7 @@ import java.util.UUID;
 
 @RestController
 @RequiredArgsConstructor
-@Tag(name = "Events", description = "Public event discovery.")
+@Tag(name = "Events", description = "Public event discovery and the authenticated user's own events.")
 @SuppressWarnings("unused")
 public class EventController {
 
@@ -36,6 +36,18 @@ public class EventController {
         @RequestParam(required = false, name = "eventTypeId") List<UUID> eventTypeIds
     ) {
         return eventService.search(new EventFilter(dateFrom, dateTo, eventTypeIds), page, size);
+    }
+
+    @Operation(summary = "Search the events created by the authenticated user (same visibility, filters and order as the catalog)")
+    @GetMapping(AppConstants.MY_EVENTS_API_URL)
+    public SliceResponse<EventCardResponse> searchMyEvents(
+        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "8") int size,
+        @RequestParam(required = false) LocalDate dateFrom,
+        @RequestParam(required = false) LocalDate dateTo,
+        @RequestParam(required = false, name = "eventTypeId") List<UUID> eventTypeIds
+    ) {
+        return eventService.searchMine(new EventFilter(dateFrom, dateTo, eventTypeIds), page, size);
     }
 
     @Operation(summary = "Get a public event by slug")

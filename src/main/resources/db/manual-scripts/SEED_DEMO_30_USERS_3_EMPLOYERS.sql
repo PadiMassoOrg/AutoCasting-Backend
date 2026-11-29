@@ -40,7 +40,9 @@
 --   * asd30: dado de baja por un admin (sin token ni envíos previos; "Lista de emails" = no)
 --   asd21/asd22/asd23 tienen token de baja fijo `seed-unsub-<usuario>` para probar el link
 --   /unsubscribe/<token> del Frontend (ej. /unsubscribe/seed-unsub-asd22).
--- - 28 events demo (8 terminados, 7 en curso, 13 futuros; FREE / PAY_AT_DOOR / ONLINE) con fechas relativas a hoy, para probar el catálogo público, su orden y el botón de Admin "Eliminar eventos terminados"
+-- - 37 events demo (8 terminados, 7 en curso, 22 futuros; FREE / PAY_AT_DOOR / ONLINE) con fechas relativas a hoy, para probar el catálogo público, su orden y el botón de Admin "Eliminar eventos terminados"
+-- - "Mis Eventos" (GET /events/mine): asd@asd.com tiene 11 eventos visibles (pagina con 9 en desktop y 6 en mobile),
+--   asd25 (employer puro) tiene 1 (el evento es del user, no del profile) y asd5 no tiene ninguno (estado vacío)
 --
 -- - los employers seed no tienen logo (image_url NULL); las fotos de talent usan URLs externas (Pexels).
 --   El seed no escribe URLs de Supabase Storage.
@@ -73,7 +75,9 @@ BEGIN
 -- - cada role de casting PUBLISHED recibe entre 3 y 16 applicants (distribución determinística)
 -- - asd@asd.com (dual-mode) aplica a 15 castings PUBLISHED distintos como talent
 -- - legal_acceptances para current TERMS + PRIVACY (locale=es) en los usuarios seed
--- - 28 events demo (8 terminados, 7 en curso, 13 futuros; FREE / PAY_AT_DOOR / ONLINE) con fechas relativas a hoy, para probar el catálogo público, su orden y el botón de Admin "Eliminar eventos terminados"
+-- - 37 events demo (8 terminados, 7 en curso, 22 futuros; FREE / PAY_AT_DOOR / ONLINE) con fechas relativas a hoy, para probar el catálogo público, su orden y el botón de Admin "Eliminar eventos terminados"
+-- - "Mis Eventos" (GET /events/mine): asd@asd.com tiene 11 eventos visibles (pagina con 9 en desktop y 6 en mobile),
+--   asd25 (employer puro) tiene 1 (el evento es del user, no del profile) y asd5 no tiene ninguno (estado vacío)
 --
 -- Reejecutable (idempotente) en cualquier momento, con backend levantado o no.
 -- ============================================================
@@ -1586,10 +1590,10 @@ ON CONFLICT (casting_role_id, skill_id) DO NOTHING;
 
 -- ------------------------------------------------------------
 -- 3.5) Eventos demo (módulo Events, AI-92). Owner = user (cualquier modo), no profile.
---    28 eventos para probar el orden del catálogo público (solo end_date >= hoy, nunca eventos pasados):
+--    37 eventos para probar el orden del catálogo público (solo end_date >= hoy, nunca eventos pasados):
 --      * 8 terminados (no existen para nadie: ni en el catálogo ni por slug, que responde 404; el Admin
 --        los lista hasta que se usa "Eliminar eventos terminados", que los marca deleted = true),
---        7 en curso (start <= hoy <= end) y 13 futuros.
+--        7 en curso (start <= hoy <= end) y 22 futuros.
 --      * Orden esperado del catálogo: primero lo que está en curso o empieza hoy, por fin más cercano
 --        ("última oportunidad"); después los futuros por fecha de inicio. Empates: fin más cercano y, si
 --        siguen empatados, el creado más recientemente.
@@ -1599,6 +1603,10 @@ ON CONFLICT (casting_role_id, skill_id) DO NOTHING;
 --          8 Noche de improvisación (+1)
 --          9 Lectura (+2, creada hace 2h)  10 Workshop (+2, creado hace 100h)  11 Seminario (+2 a +4)
 --          12 Documental (+5) ... Gala (+30, fin +30) antes que Residencia (+30, fin +75) ... Casting musical (+90)
+--    "Mis Eventos": los 9 eventos que empiezan después de +90 (8 de asd@asd.com y 1 de asd25) existen para
+--    probar la lista propia sin alterar el orden documentado arriba. asd@asd.com queda con 11 eventos visibles
+--    (más que una página en desktop y en mobile) y 1 terminado que tampoco ve; asd25 (employer puro, nunca usó
+--    el modo talent) ve el suyo igual; asd5 no tiene eventos.
 --    Las fechas se calculan desde "hoy" en la zona de negocio (v_today, igual que CastingDeadlines) y
 --    created_at desde NOW(): cada ejecución las corre, así nunca quedan datos viejos ni inconsistentes.
 --    Slugs E-DEMO-NN estables entre ejecuciones (dependen del orden de la lista, no de la fecha).
@@ -1650,7 +1658,16 @@ FROM (VALUES
   ('asd2@asd.com', 'Gala de premios del teatro off', 'cultural', 'PAY_AT_DOOR', NULL::text, 30, 30, 25, 'Sáb 21:00hs', 'Teatro Colón, Buenos Aires', 'Entrega de premios con cena show.'),
   ('asd20@asd.com', 'Residencia de dirección de actores', 'workshop', 'ONLINE', 'instagram.com', 30, 75, 150, NULL::text, 'Escuela de Dirección, Buenos Aires', 'Mismo inicio que la gala, termina mucho después.'),
   ('asd3@asd.com', 'Muestra de fin de año — Escuela de actores', 'dance', 'FREE', NULL::text, 45, 47, 90, 'Vie-Dom 20:00hs', 'Escuela de Actores, Rosario', 'Muestras de egresados de la escuela.'),
-  ('asd@asd.com', 'Casting abierto para teatro musical', 'musical', 'PAY_AT_DOOR', NULL::text, 90, 90, 3, 'Sáb 10:00hs', 'Teatro Gran Rex, Buenos Aires', NULL::text)
+  ('asd@asd.com', 'Casting abierto para teatro musical', 'musical', 'PAY_AT_DOOR', NULL::text, 90, 90, 3, 'Sáb 10:00hs', 'Teatro Gran Rex, Buenos Aires', NULL::text),
+  ('asd@asd.com', 'Ciclo de jazz en vivo', 'music', 'PAY_AT_DOOR', NULL::text, 100, 102, 12, 'Jue-Sáb 22:00hs', 'Thelonious Club, Buenos Aires', 'Tres noches de jazz con músicos invitados.'),
+  ('asd@asd.com', 'Taller de danza contemporánea', 'dance', 'ONLINE', 'instagram.com', 105, 107, 30, 'Vie-Dom 10:00hs', 'Estudio Ciclo, Buenos Aires', NULL::text),
+  ('asd@asd.com', 'Varieté de circo a la gorra', 'circus', 'FREE', NULL::text, 110, 110, 45, NULL::text, 'Plaza Dorrego, Buenos Aires', 'Función al aire libre para toda la familia.'),
+  ('asd@asd.com', 'Muestra de fotografía escénica', 'art', 'FREE', NULL::text, 115, 130, 70, 'Todos los días 12:00-20:00hs', 'Centro Cultural Recoleta, Buenos Aires', 'Retratos de elencos argentinos.'),
+  ('asd@asd.com', 'Estreno de "El Avaro"', 'theatre', 'PAY_AT_DOOR', NULL::text, 120, 150, 90, 'Mié a Dom 20:00hs', 'Teatro Regio, Buenos Aires', NULL::text),
+  ('asd25@asd.com', 'Convocatoria abierta de productora', 'other', 'FREE', NULL::text, 120, 121, 48, 'Lun-Mar 10:00-17:00hs', 'Estudios Baires, Don Torcuato', 'Creado por un employer puro: aparece en su "Mis Eventos" aunque nunca usó el modo talent.'),
+  ('asd@asd.com', 'Comedia musical infantil', 'musical', 'ONLINE', 'instagram.com', 125, 140, 110, 'Sáb-Dom 16:00hs', 'Teatro Astral, Buenos Aires', 'Funciones de fin de semana.'),
+  ('asd@asd.com', 'Proyección de cortos de egresados', 'film', 'FREE', NULL::text, 135, 135, 130, 'Vie 19:00hs', 'Cine Lorca, Buenos Aires', NULL::text),
+  ('asd@asd.com', 'Jornada de stand-up para principiantes', 'comedy', 'PAY_AT_DOOR', NULL::text, 145, 145, 160, NULL::text, 'Paseo La Plaza, Buenos Aires', 'Abierto a quien quiera probar su primer set.')
 ) AS v(owner_email, name, event_type, entry_access, ticket_url, start_offset, end_offset, created_hours_ago, dates_info, location, description)
 JOIN tmp_seed_user_ids u ON u.email = v.owner_email
 JOIN public.event_type_option et ON et.string_code = 'sitemetadata.event_type.' || v.event_type
@@ -1794,8 +1811,8 @@ IF (
   FROM public.events e
   JOIN tmp_seed_user_ids u ON u.user_id = e.user_id
   WHERE e.deleted = false
-) <> 28 THEN
-  RAISE EXCEPTION 'Seed inválido: cantidad de events seed distinta de 28';
+) <> 37 THEN
+  RAISE EXCEPTION 'Seed inválido: cantidad de events seed distinta de 37';
 END IF;
 
 IF (
@@ -1821,8 +1838,36 @@ IF (
   FROM public.events e
   JOIN tmp_seed_user_ids u ON u.user_id = e.user_id
   WHERE e.deleted = false
-) <> 13 THEN
-  RAISE EXCEPTION 'Seed inválido: events futuros esperados (13) no coinciden';
+) <> 22 THEN
+  RAISE EXCEPTION 'Seed inválido: events futuros esperados (22) no coinciden';
+END IF;
+
+-- "Mis Eventos" (GET /events/mine): mismos filtros de visibilidad que el catálogo, acotados al user.
+IF (
+  SELECT COUNT(*)
+  FROM public.events e
+  JOIN public.users u ON u.id = e.user_id
+  WHERE u.email = 'asd@asd.com' AND e.deleted = false AND e.end_date >= v_today
+) <> 11 THEN
+  RAISE EXCEPTION 'Seed inválido: asd@asd.com debe tener 11 events visibles en Mis Eventos (más de una página)';
+END IF;
+
+IF (
+  SELECT COUNT(*)
+  FROM public.events e
+  JOIN public.users u ON u.id = e.user_id
+  WHERE u.email = 'asd25@asd.com' AND e.deleted = false AND e.end_date >= v_today
+) <> 1 THEN
+  RAISE EXCEPTION 'Seed inválido: asd25 (employer puro) debe tener 1 event visible en Mis Eventos';
+END IF;
+
+IF EXISTS (
+  SELECT 1
+  FROM public.events e
+  JOIN public.users u ON u.id = e.user_id
+  WHERE u.email = 'asd5@asd.com'
+) THEN
+  RAISE EXCEPTION 'Seed inválido: asd5 no debe tener events (estado vacío de Mis Eventos)';
 END IF;
 
 -- Cada tipo de evento (sitemetadata.event_type) debe usarse al menos una vez.
@@ -1840,7 +1885,7 @@ IF (
   FROM public.events e
   JOIN tmp_seed_user_ids u ON u.user_id = e.user_id
   WHERE e.deleted = false
-) NOT BETWEEN 1 AND 21 THEN
+) NOT BETWEEN 1 AND 36 THEN
   RAISE EXCEPTION 'Seed inválido: events seed deben mezclar con y sin dates_info';
 END IF;
 
@@ -1849,7 +1894,7 @@ IF (
   FROM public.events e
   JOIN tmp_seed_user_ids u ON u.user_id = e.user_id
   WHERE e.deleted = false
-) NOT BETWEEN 1 AND 21 THEN
+) NOT BETWEEN 1 AND 36 THEN
   RAISE EXCEPTION 'Seed inválido: events seed deben mezclar con y sin description';
 END IF;
 
