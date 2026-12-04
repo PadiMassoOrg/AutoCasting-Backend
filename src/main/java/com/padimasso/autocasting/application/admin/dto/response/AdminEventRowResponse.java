@@ -11,6 +11,8 @@ public record AdminEventRowResponse(
     String name,
     SiteMetadataObject eventType,
     LocalDate startDate,
-    LocalDate endDate
+    LocalDate endDate,
+    UUID ownerId,
+    String ownerEmail
 ) {
 }

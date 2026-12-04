@@ -2,6 +2,7 @@ package com.padimasso.autocasting.application.admin.service.impl;
 
 import com.padimasso.autocasting.application.admin.dto.response.AdminEventRowResponse;
 import com.padimasso.autocasting.application.admin.mapper.AdminEventMapper;
+import com.padimasso.autocasting.application.auth.model.UserEntity;
 import com.padimasso.autocasting.application.common.dto.PageResponse;
 import com.padimasso.autocasting.application.events.dto.response.EventDetailsResponse;
 import com.padimasso.autocasting.application.events.mapper.EventMapper;
@@ -73,6 +74,7 @@ class AdminEventServiceImplTest {
 
         return EventEntity.builder()
             .id(UUID.randomUUID())
+            .user(UserEntity.builder().id(UUID.randomUUID()).email("owner@example.com").build())
             .slug(slug)
             .name("Muestra de teatro")
             .eventType(type)
@@ -112,6 +114,8 @@ class AdminEventServiceImplTest {
         assertEquals("sitemetadata.event_type.theatre", row.eventType().stringCode());
         assertEquals(LocalDate.of(2026, 1, 1), row.startDate());
         assertEquals(LocalDate.of(2026, 1, 2), row.endDate());
+        assertEquals(ended.getUser().getId(), row.ownerId());
+        assertEquals("owner@example.com", row.ownerEmail());
         assertEquals(41L, response.totalElements());
         assertEquals(3, response.totalPages());
         assertTrue(response.hasNext());

@@ -65,6 +65,15 @@ public final class EventSpecs {
         };
     }
 
+    public static Specification<EventEntity> fetchUser() {
+        return (root, query, cb) -> {
+            if (query != null && !Long.class.equals(query.getResultType()) && !long.class.equals(query.getResultType())) {
+                root.fetch("user", JoinType.LEFT);
+            }
+            return null;
+        };
+    }
+
     // Catalog order: events running today first, by soonest end ("last chance"), then upcoming events by start
     // date. Both groups are covered by sorting on max(startDate, today) and then endDate; ties go to the most
     // recently created event, then id so pages are stable. Sort cannot express this, so the order lives in the

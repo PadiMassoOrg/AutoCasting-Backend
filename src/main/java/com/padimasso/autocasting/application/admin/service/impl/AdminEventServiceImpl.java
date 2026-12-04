@@ -46,7 +46,7 @@ public class AdminEventServiceImpl implements AdminEventService {
         int normalizedPage = Math.max(page, 0);
 
         var pageable = PageRequest.of(normalizedPage, normalizedSize, Sort.by(Sort.Direction.DESC, "createdAt", "id"));
-        var spec = AdminEventSpecs.fromSearchText(q).and(EventSpecs.fetchEventType());
+        var spec = AdminEventSpecs.fromSearchText(q).and(EventSpecs.fetchEventType()).and(EventSpecs.fetchUser());
         if (dateFrom != null || dateTo != null) {
             spec = spec.and(AdminEventSpecs.overlapsDateWindow(dateFrom, dateTo));
         }
