@@ -114,7 +114,6 @@ class AdminEventServiceImplTest {
         assertEquals("sitemetadata.event_type.theatre", row.eventType().stringCode());
         assertEquals(LocalDate.of(2026, 1, 1), row.startDate());
         assertEquals(LocalDate.of(2026, 1, 2), row.endDate());
-        assertEquals(ended.getUser().getId(), row.ownerId());
         assertEquals("owner@example.com", row.ownerEmail());
         assertEquals(41L, response.totalElements());
         assertEquals(3, response.totalPages());

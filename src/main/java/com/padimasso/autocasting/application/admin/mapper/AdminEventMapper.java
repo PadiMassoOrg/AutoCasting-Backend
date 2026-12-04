@@ -21,7 +21,6 @@ public class AdminEventMapper {
             mapToSiteMetadataObject(event.getEventType()),
             event.getStartDate(),
             event.getEndDate(),
-            event.getUser().getId(),
             event.getUser().getEmail()
         );
     }
