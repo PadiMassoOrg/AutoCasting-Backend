@@ -7,6 +7,7 @@ import com.padimasso.autocasting.application.plan.dto.PlanResponse;
 import com.padimasso.autocasting.application.plan.model.PlanEntity;
 import com.padimasso.autocasting.application.plan.repository.PlanRepository;
 import com.padimasso.autocasting.application.sitemetadata.dto.response.SiteMetadataObject;
+import com.padimasso.autocasting.application.sitemetadata.dto.response.EventTypeOptionResponse;
 import com.padimasso.autocasting.application.sitemetadata.dto.response.SiteMetadataResponse;
 import com.padimasso.autocasting.application.sitemetadata.dto.response.VersionResponse;
 import com.padimasso.autocasting.application.sitemetadata.model.SiteMetadataBase;
@@ -72,7 +73,7 @@ public class SiteMetadataServiceImpl implements SiteMetadataService {
         var foundRoleTypeOptionEntities = roleTypeOptionRepository.findAll();
         var foundCastingApplicationStatusOptionEntities = castingApplicationStatusOptionRepository.findAll();
         var foundProposalTypeOptionEntities = proposalTypeOptionRepository.findAll();
-        var foundEntryAccessOptionEntities = entryAccessOptionRepository.findAll();
+        var foundEntryAccessOptionEntities = entryAccessOptionRepository.findAll(Sort.by(Sort.Direction.ASC, "createdAt"));
         var foundEventTypeOptionEntities = eventTypeOptionRepository.findAll(Sort.by(Sort.Direction.ASC, "createdAt"));
 
         return new SiteMetadataResponse(
@@ -99,7 +100,7 @@ public class SiteMetadataServiceImpl implements SiteMetadataService {
             mapToSiteMetadataObject(foundCastingApplicationStatusOptionEntities),
             mapToSiteMetadataObject(foundProposalTypeOptionEntities),
             mapToSiteMetadataObject(foundEntryAccessOptionEntities),
-            mapToSiteMetadataObject(foundEventTypeOptionEntities)
+            foundEventTypeOptionEntities.stream().map(EventTypeOptionResponse::from).toList()
         );
     }
 

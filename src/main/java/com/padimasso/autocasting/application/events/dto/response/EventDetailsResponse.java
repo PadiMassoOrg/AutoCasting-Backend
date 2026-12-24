@@ -12,6 +12,7 @@ public record EventDetailsResponse(
     SiteMetadataObject eventType,
     SiteMetadataObject entryAccess,
     String ticketUrl,
+    String reservationPhone,
     LocalDate startDate,
     LocalDate endDate,
     String datesInfo,

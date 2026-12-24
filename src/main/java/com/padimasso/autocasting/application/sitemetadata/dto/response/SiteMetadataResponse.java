@@ -30,6 +30,6 @@ public record SiteMetadataResponse(
     List<SiteMetadataObject> castingApplicationStatusOptions,
     List<SiteMetadataObject> proposalTypeOptions,
     List<SiteMetadataObject> entryAccessOptions,
-    List<SiteMetadataObject> eventTypeOptions
+    List<EventTypeOptionResponse> eventTypeOptions
 ) {
 }

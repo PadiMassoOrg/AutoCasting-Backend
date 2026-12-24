@@ -2,6 +2,7 @@ package com.padimasso.autocasting.application.events.model;
 
 import com.padimasso.autocasting.application.auth.model.UserEntity;
 import com.padimasso.autocasting.application.common.model.AuditableEntity;
+import com.padimasso.autocasting.application.events.util.EventReservationContact;
 import com.padimasso.autocasting.application.sitemetadata.model.EntryAccessOptionEntity;
 import com.padimasso.autocasting.application.sitemetadata.model.EventTypeOptionEntity;
 import jakarta.persistence.*;
@@ -14,7 +15,6 @@ import org.hibernate.annotations.SQLDelete;
 import java.time.LocalDate;
 import java.util.UUID;
 
-import static com.padimasso.autocasting.config.AppConstants.ENTRY_ACCESS_ONLINE;
 
 @Entity
 @Table(name = "events")
@@ -54,6 +54,9 @@ public class EventEntity extends AuditableEntity {
     @Column(columnDefinition = "text")
     private String ticketUrl;
 
+    @Column(length = 30)
+    private String reservationPhone;
+
     @NotNull(message = "events.start_date.required")
     @Column(nullable = false)
     private LocalDate startDate;
@@ -76,12 +79,10 @@ public class EventEntity extends AuditableEntity {
     @Column(columnDefinition = "text")
     private String description;
 
-    // The ticket link is required for ONLINE access and must be absent otherwise.
-    @AssertTrue(message = "events.ticket_url.online_only_and_required")
-    public boolean isTicketUrlConsistent() {
+    @AssertTrue(message = "events.reservation_contact.invalid")
+    public boolean isReservationContactConsistent() {
         if (entryAccess == null) return true;
-        boolean hasTicketUrl = ticketUrl != null && !ticketUrl.isBlank();
-        return ENTRY_ACCESS_ONLINE.equals(entryAccess.getStringCode()) ? hasTicketUrl : ticketUrl == null;
+        return EventReservationContact.isConsistent(entryAccess.getStringCode(), ticketUrl, reservationPhone);
     }
 
     @AssertTrue(message = "events.date_range.invalid")

@@ -119,31 +119,30 @@ class EventEntityValidationTest {
     }
 
     @Test
-    void onlineAccess_withoutTicketUrl_isRejected() {
-        assertEquals(List.of("events.ticket_url.online_only_and_required"),
+    void contactAccess_withoutContact_isRejected() {
+        assertEquals(List.of("events.reservation_contact.invalid"),
             violations(valid().entryAccess(access("online")).ticketUrl(null).build()));
+        assertEquals(List.of("events.reservation_contact.invalid"),
+            violations(valid().entryAccess(access("free_with_reservation")).ticketUrl("  ").build()));
     }
 
     @Test
-    void onlineAccess_withBlankTicketUrl_isRejected() {
-        assertEquals(List.of("events.ticket_url.online_only_and_required"),
-            violations(valid().entryAccess(access("online")).ticketUrl("  ").build()));
-    }
-
-    @Test
-    void onlineAccess_withTicketUrl_isAccepted() {
+    void contactAccess_withTicketUrlOrPhone_isAccepted() {
         assertTrue(violations(valid().entryAccess(access("online")).ticketUrl("https://example.com/tickets/1").build()).isEmpty());
+        assertTrue(violations(valid().entryAccess(access("free_with_reservation")).reservationPhone("+54 11 5555 0101").build()).isEmpty());
     }
 
     @Test
-    void freeAccess_withTicketUrl_isRejected() {
-        assertEquals(List.of("events.ticket_url.online_only_and_required"),
+    void contactAccess_withTicketUrlAndPhone_isRejected() {
+        assertEquals(List.of("events.reservation_contact.invalid"),
+            violations(valid().entryAccess(access("online")).ticketUrl("https://example.com/tickets/1").reservationPhone("+54 11 5555 0101").build()));
+    }
+
+    @Test
+    void accessWithoutContact_withTicketUrlOrPhone_isRejected() {
+        assertEquals(List.of("events.reservation_contact.invalid"),
             violations(valid().entryAccess(access("free")).ticketUrl("https://example.com/tickets/1").build()));
-    }
-
-    @Test
-    void payAtDoorAccess_withTicketUrl_isRejected() {
-        assertEquals(List.of("events.ticket_url.online_only_and_required"),
-            violations(valid().entryAccess(access("pay_at_door")).ticketUrl("https://example.com/tickets/1").build()));
+        assertEquals(List.of("events.reservation_contact.invalid"),
+            violations(valid().entryAccess(access("pay_at_door")).reservationPhone("+54 11 5555 0101").build()));
     }
 }

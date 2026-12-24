@@ -36,6 +36,7 @@ public class EventMapper {
             mapToSiteMetadataObject(event.getEventType()),
             mapToSiteMetadataObject(event.getEntryAccess()),
             event.getTicketUrl(),
+            event.getReservationPhone(),
             event.getStartDate(),
             event.getEndDate(),
             event.getDatesInfo(),
