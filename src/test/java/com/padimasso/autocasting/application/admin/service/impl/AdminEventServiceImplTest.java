@@ -1,14 +1,24 @@
 package com.padimasso.autocasting.application.admin.service.impl;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.padimasso.autocasting.application.admin.dto.request.AdminEventDeleteRequest;
+import com.padimasso.autocasting.application.admin.dto.request.AdminEventUpdateRequest;
+import com.padimasso.autocasting.application.admin.dto.response.AdminEventDetailsResponse;
 import com.padimasso.autocasting.application.admin.dto.response.AdminEventRowResponse;
 import com.padimasso.autocasting.application.admin.mapper.AdminEventMapper;
 import com.padimasso.autocasting.application.auth.model.UserEntity;
 import com.padimasso.autocasting.application.common.dto.PageResponse;
-import com.padimasso.autocasting.application.events.dto.response.EventDetailsResponse;
+import com.padimasso.autocasting.application.common.model.EntityType;
+import com.padimasso.autocasting.application.events.dto.request.EventUpsertRequest;
 import com.padimasso.autocasting.application.events.mapper.EventMapper;
 import com.padimasso.autocasting.application.events.model.EventEntity;
 import com.padimasso.autocasting.application.events.repository.EventRepository;
 import com.padimasso.autocasting.application.events.service.EventExpirationService;
+import com.padimasso.autocasting.application.events.service.internal.EventDataApplier;
+import com.padimasso.autocasting.application.events.service.internal.EventImageCleanup;
+import com.padimasso.autocasting.application.history.dto.HistoryChangeEntry;
+import com.padimasso.autocasting.application.history.service.HistoryService;
 import com.padimasso.autocasting.application.sitemetadata.model.EntryAccessOptionEntity;
 import com.padimasso.autocasting.application.sitemetadata.model.EventTypeOptionEntity;
 import jakarta.persistence.criteria.CriteriaBuilder;
@@ -39,6 +49,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -54,11 +66,30 @@ class AdminEventServiceImplTest {
     @Mock
     private EventExpirationService eventExpirationService;
 
+    @Mock
+    private EventDataApplier eventDataApplier;
+
+    @Mock
+    private EventImageCleanup eventImageCleanup;
+
+    @Mock
+    private HistoryService historyService;
+
     private AdminEventServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new AdminEventServiceImpl(eventRepository, new AdminEventMapper(), new EventMapper(), eventExpirationService);
+        var objectMapper = new ObjectMapper().findAndRegisterModules().disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+        service = new AdminEventServiceImpl(
+            eventRepository,
+            new AdminEventMapper(),
+            new EventMapper(),
+            eventExpirationService,
+            eventDataApplier,
+            eventImageCleanup,
+            historyService,
+            objectMapper
+        );
     }
 
     private static EventEntity event(String slug, LocalDate start, LocalDate end) {
@@ -171,12 +202,13 @@ class AdminEventServiceImplTest {
         EventEntity ended = event("E-ENDED01", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 2));
         when(eventRepository.findAdminBySlug(eq("E-ENDED01"))).thenReturn(Optional.of(ended));
 
-        EventDetailsResponse response = service.getEventDetailsBySlug(" E-ENDED01 ");
+        AdminEventDetailsResponse response = service.getEventDetailsBySlug(" E-ENDED01 ");
 
-        assertEquals(ended.getId(), response.id());
-        assertEquals("Una muestra", response.description());
-        assertEquals("Lun-Mar 20:30hs", response.datesInfo());
-        assertEquals("sitemetadata.entry_access.free", response.entryAccess().stringCode());
+        assertEquals(ended.getId(), response.event().id());
+        assertEquals("Una muestra", response.event().description());
+        assertEquals(ended.getUser().getId(), response.ownerId());
+        assertEquals("Lun-Mar 20:30hs", response.event().datesInfo());
+        assertEquals("sitemetadata.entry_access.free", response.event().entryAccess().stringCode());
     }
 
     @Test
@@ -204,5 +236,119 @@ class AdminEventServiceImplTest {
 
         assertEquals(3, response.deletedCount());
         verify(eventExpirationService).deleteExpiredEvents(any(LocalDate.class));
+    }
+
+    private static AdminEventUpdateRequest updateRequest(String reason) {
+        var event = new EventUpsertRequest(
+            "Nuevo nombre", UUID.randomUUID(), UUID.randomUUID(), null, null,
+            LocalDate.now().plusDays(1), LocalDate.now().plusDays(2), null, "Teatro", null, null
+        );
+        return new AdminEventUpdateRequest(reason, event);
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<HistoryChangeEntry> recordedChanges(UUID eventId, String reason) {
+        ArgumentCaptor<Object> changes = ArgumentCaptor.forClass(Object.class);
+        verify(historyService).createHistoryEntry(eq(EntityType.EVENT), eq(eventId), eq(reason), changes.capture());
+        return (List<HistoryChangeEntry>) changes.getValue();
+    }
+
+    @Test
+    void updateEvent_appliesTheOwnerRulesForTheOwnerAndRecordsTheChangesWithTheReason() {
+        EventEntity event = event("e-1", LocalDate.now().minusDays(5), LocalDate.now().minusDays(1));
+        AdminEventUpdateRequest request = updateRequest("typo");
+        when(eventRepository.findAdminById(event.getId())).thenReturn(Optional.of(event));
+        when(eventRepository.saveAndFlush(event)).thenReturn(event);
+        doAnswer(invocation -> {
+            invocation.<EventEntity>getArgument(0).setName("Nuevo nombre");
+            return null;
+        }).when(eventDataApplier).apply(event, request.event(), event.getUser().getId());
+
+        AdminEventDetailsResponse response = service.updateEvent(event.getId(), request);
+
+        assertEquals("Nuevo nombre", response.event().name());
+        assertEquals(event.getUser().getId(), response.ownerId());
+        List<HistoryChangeEntry> changes = recordedChanges(event.getId(), "typo");
+        assertEquals(List.of(new HistoryChangeEntry("event.name", "Muestra de teatro", "Nuevo nombre")), changes);
+        verify(eventImageCleanup, never()).deleteUploadedImageAfterCommit(anyString());
+    }
+
+    @Test
+    void updateEvent_replacedImage_removesThePreviousOneAfterTheSave() {
+        EventEntity event = event("e-1", LocalDate.now(), LocalDate.now().plusDays(1));
+        String previousImage = event.getImageUrl();
+        AdminEventUpdateRequest request = updateRequest("new photo");
+        when(eventRepository.findAdminById(event.getId())).thenReturn(Optional.of(event));
+        when(eventRepository.saveAndFlush(event)).thenReturn(event);
+        doAnswer(invocation -> {
+            invocation.<EventEntity>getArgument(0).setImageUrl("https://example.com/events/2.webp");
+            return null;
+        }).when(eventDataApplier).apply(any(), any(), any());
+
+        service.updateEvent(event.getId(), request);
+
+        verify(eventImageCleanup).deleteUploadedImageAfterCommit(previousImage);
+    }
+
+    @Test
+    void updateEvent_withoutChanges_recordsNoHistory() {
+        EventEntity event = event("e-1", LocalDate.now(), LocalDate.now().plusDays(1));
+        when(eventRepository.findAdminById(event.getId())).thenReturn(Optional.of(event));
+        when(eventRepository.saveAndFlush(event)).thenReturn(event);
+
+        service.updateEvent(event.getId(), updateRequest("nothing"));
+
+        verifyNoInteractions(historyService);
+    }
+
+    @Test
+    void updateEvent_missingEvent_throwsNotFound() {
+        UUID eventId = UUID.randomUUID();
+        when(eventRepository.findAdminById(eventId)).thenReturn(Optional.empty());
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+            () -> service.updateEvent(eventId, updateRequest("typo")));
+
+        assertEquals(EVENTS_NOT_FOUND, ex.getMessage());
+        verifyNoInteractions(eventDataApplier, historyService);
+    }
+
+    @Test
+    void deleteEvent_softDeletesRemovesTheImageAndRecordsTheDeletionWithTheReason() {
+        EventEntity event = event("e-1", LocalDate.now().minusDays(5), LocalDate.now().minusDays(1));
+        when(eventRepository.findAdminById(event.getId())).thenReturn(Optional.of(event));
+
+        service.deleteEvent(event.getId(), new AdminEventDeleteRequest("spam"));
+
+        verify(eventRepository).softDelete(event);
+        verify(eventImageCleanup).deleteUploadedImageAfterCommit(event.getImageUrl());
+        List<HistoryChangeEntry> changes = recordedChanges(event.getId(), "spam");
+        assertTrue(changes.contains(new HistoryChangeEntry("event.deleted", false, true)));
+        assertTrue(changes.stream().anyMatch(change -> change.fieldKey().equals("event.name")));
+    }
+
+    @Test
+    void deleteEvent_missingEvent_throwsNotFoundWithoutDeleting() {
+        UUID eventId = UUID.randomUUID();
+        when(eventRepository.findAdminById(eventId)).thenReturn(Optional.empty());
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+            () -> service.deleteEvent(eventId, new AdminEventDeleteRequest("spam")));
+
+        assertEquals(EVENTS_NOT_FOUND, ex.getMessage());
+        verify(eventRepository, never()).softDelete(any());
+        verifyNoInteractions(eventImageCleanup, historyService);
+    }
+
+    @Test
+    void adminEventDetails_serializeFlatWithTheOwnerId() {
+        EventEntity event = event("e-1", LocalDate.of(2026, 1, 10), LocalDate.of(2026, 1, 12));
+        var details = new AdminEventDetailsResponse(new EventMapper().toDetailsResponse(event), event.getUser().getId());
+
+        var json = new ObjectMapper().findAndRegisterModules().valueToTree(details);
+
+        assertEquals("Muestra de teatro", json.get("name").asText());
+        assertEquals(event.getUser().getId().toString(), json.get("ownerId").asText());
+        assertTrue(json.get("event") == null);
     }
 }

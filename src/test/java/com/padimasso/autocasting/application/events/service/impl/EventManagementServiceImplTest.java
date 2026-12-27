@@ -8,6 +8,8 @@ import com.padimasso.autocasting.application.events.dto.response.EventDetailsRes
 import com.padimasso.autocasting.application.events.mapper.EventMapper;
 import com.padimasso.autocasting.application.events.model.EventEntity;
 import com.padimasso.autocasting.application.events.repository.EventRepository;
+import com.padimasso.autocasting.application.events.service.internal.EventDataApplier;
+import com.padimasso.autocasting.application.events.service.internal.EventImageCleanup;
 import com.padimasso.autocasting.application.shared.storage.SupabaseStorageClient;
 import com.padimasso.autocasting.application.sitemetadata.model.EntryAccessOptionEntity;
 import com.padimasso.autocasting.application.sitemetadata.model.EventTypeOptionEntity;
@@ -99,7 +101,12 @@ class EventManagementServiceImplTest {
         appProperties.getSupabase().setUrl(SUPABASE_URL);
         appProperties.getSupabase().setMediaBucket(BUCKET);
         service = new EventManagementServiceImpl(
-            eventRepository, new EventMapper(), authContext, siteMetadataResolver, eventTypeOptionRepository, storageClient, appProperties);
+            eventRepository,
+            new EventMapper(),
+            authContext,
+            new EventDataApplier(siteMetadataResolver, eventTypeOptionRepository, appProperties),
+            new EventImageCleanup(storageClient)
+        );
 
         owner = UserEntity.builder().id(OWNER_ID).email("owner@example.com").build();
         theatre = option(new EventTypeOptionEntity(), "sitemetadata.event_type.theatre");

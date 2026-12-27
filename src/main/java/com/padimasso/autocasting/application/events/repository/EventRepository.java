@@ -34,4 +34,8 @@ public interface EventRepository extends SoftDeleteRepository<EventEntity, UUID>
     // Admin lookup: no visibility rules besides deleted events, so ended events and events of suspended owners resolve.
     @Query("select e from EventEntity e join fetch e.entryAccess join fetch e.eventType where e.slug = :slug and e.deleted = false")
     Optional<EventEntity> findAdminBySlug(@Param("slug") String slug);
+
+    // Admin edit and delete: same rule as findAdminBySlug, so ended events can be changed too.
+    @Query("select e from EventEntity e join fetch e.entryAccess join fetch e.eventType where e.id = :id and e.deleted = false")
+    Optional<EventEntity> findAdminById(@Param("id") UUID id);
 }

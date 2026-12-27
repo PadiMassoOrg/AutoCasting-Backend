@@ -58,6 +58,7 @@ public class AppConstants {
     public static final String ADMIN_CASTING_ROLE_API_URL = ADMIN_CASTING_ROLES_API_URL + "/{roleId}";
     public static final String ADMIN_CASTING_ROLE_DUPLICATE_API_URL = ADMIN_CASTING_ROLE_API_URL + "/duplicate";
     public static final String ADMIN_EVENTS_API_URL = ADMIN_API_URL + "/events";
+    public static final String ADMIN_EVENT_API_URL = ADMIN_EVENTS_API_URL + "/{eventId}";
     public static final String ADMIN_EVENT_DETAILS_API_URL = ADMIN_EVENTS_API_URL + "/{slug}/details";
     public static final String ADMIN_EVENTS_DELETE_EXPIRED_API_URL = ADMIN_EVENTS_API_URL + "/delete-expired";
     public static final String ADMIN_CASTINGS_CLOSE_EXPIRED_API_URL = ADMIN_CASTINGS_API_URL + "/close-expired";

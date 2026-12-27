@@ -121,6 +121,9 @@ BEGIN
        OR (v_employer_profile_id IS NOT NULL AND eh.entity_type = 'EMPLOYER_PROFILE' AND eh.entity_id = v_employer_profile_id)
        OR (v_employer_profile_id IS NOT NULL AND eh.entity_type = 'CASTING' AND eh.entity_id IN (
              SELECT c.id FROM public.casting c WHERE c.employer_profile_id = v_employer_profile_id
+           ))
+       OR (eh.entity_type = 'EVENT' AND eh.entity_id IN (
+             SELECT e.id FROM public.events e WHERE e.user_id = v_user_id
            ));
 
     -- events.user_id -> users no tiene CASCADE (los eventos pertenecen al user, no a un profile).
