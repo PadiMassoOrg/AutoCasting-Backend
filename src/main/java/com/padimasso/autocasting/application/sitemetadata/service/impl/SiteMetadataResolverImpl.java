@@ -32,6 +32,8 @@ public class SiteMetadataResolverImpl implements SiteMetadataResolver {
     private final CastingSectionStatusOptionRepository castingSectionStatusOptionRepository;
     private final PayRateTypeOptionRepository payRateTypeOptionRepository;
     private final CurrencyOptionRepository currencyOptionRepository;
+    private final EventTypeOptionRepository eventTypeOptionRepository;
+    private final EntryAccessOptionRepository entryAccessOptionRepository;
 
     @Override
     public CastingStatusOptionEntity resolveCastingStatusByCodeOrThrow(String stringCode) {
@@ -175,5 +177,17 @@ public class SiteMetadataResolverImpl implements SiteMetadataResolver {
     public CurrencyOptionEntity resolveCurrencyByCodeOrThrow(String stringCode) {
         return currencyOptionRepository.findByStringCode(stringCode)
             .orElseThrow(() -> new IllegalArgumentException("sitemetadata.currency.not_found"));
+    }
+
+    @Override
+    public EventTypeOptionEntity resolveEventTypeOrThrow(UUID id) {
+        return eventTypeOptionRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("sitemetadata.event_type.not_found"));
+    }
+
+    @Override
+    public EntryAccessOptionEntity resolveEntryAccessOrThrow(UUID id) {
+        return entryAccessOptionRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("sitemetadata.entry_access.not_found"));
     }
 }

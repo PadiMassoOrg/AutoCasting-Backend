@@ -72,6 +72,12 @@ public final class ErrorMessageKeys {
     public static final String PROPOSALS_SYSTEM_OWNER_MISSING = "proposals.system_owner.missing";
     public static final String EMAIL_UNSUBSCRIBE_LINK_INVALID = "email.unsubscribe.link_invalid";
     public static final String EVENTS_NOT_FOUND = "events.not_found";
+    public static final String EVENTS_END_DATE_PAST = "events.end_date.past";
+    public static final String EVENTS_RESERVATION_CONTACT_REQUIRED = "events.reservation_contact.required";
+    public static final String EVENTS_RESERVATION_CONTACT_INVALID = "events.reservation_contact.invalid";
+    public static final String EVENTS_RESERVATION_PHONE_INVALID = "events.reservation_phone.invalid";
+    public static final String EVENTS_TICKET_URL_INVALID = "events.ticket_url.invalid";
+    public static final String EVENTS_IMAGE_URL_INVALID = "events.image_url.invalid";
     public static final String CASTINGS_INVALID_STATUS_TRANSITION = "castings.invalid_status_transition";
     public static final String CASTINGS_SECTION_NOT_FOUND = "castings.section.not_found";
     public static final String CASTINGS_SECTION_MISMATCH = "castings.section.mismatch";

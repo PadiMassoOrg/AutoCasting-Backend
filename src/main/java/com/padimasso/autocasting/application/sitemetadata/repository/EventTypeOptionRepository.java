@@ -6,4 +6,6 @@ import com.padimasso.autocasting.config.jpa.SoftDeleteRepository;
 import java.util.UUID;
 
 public interface EventTypeOptionRepository extends SoftDeleteRepository<EventTypeOptionEntity, UUID> {
+
+    boolean existsByPlaceholderImageUrl(String placeholderImageUrl);
 }

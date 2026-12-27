@@ -14,6 +14,7 @@ import com.padimasso.autocasting.application.shared.web.SliceResponse;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
@@ -30,6 +31,8 @@ import static com.padimasso.autocasting.exception.ErrorMessageKeys.GENERAL_SLUG_
 @SuppressWarnings("unused")
 public class EventServiceImpl implements EventService {
 
+    private static final Sort MY_EVENTS_ORDER = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.asc("id"));
+
     private final EventRepository eventRepository;
     private final EventMapper eventMapper;
     private final AuthContext authContext;
@@ -37,28 +40,25 @@ public class EventServiceImpl implements EventService {
     @Override
     @Transactional
     public SliceResponse<EventCardResponse> search(EventFilter filter, int page, int size) {
-        return searchCards(filter, null, page, size);
+        LocalDate today = CastingDeadlines.today();
+        return searchCards(EventSpecs.fromFilter(filter, today).and(EventSpecs.catalogOrder(today)), Sort.unsorted(), page, size);
     }
 
     // Same visibility rule as the catalog (ended events do not exist, not even for their owner), scoped to the
-    // events the authenticated user created, regardless of the active profile.
+    // events the authenticated user created, regardless of the active profile. Newest created first.
     @Override
     @Transactional
     public SliceResponse<EventCardResponse> searchMine(EventFilter filter, int page, int size) {
         UUID userId = authContext.getCurrentUserOrThrow().getId();
-        return searchCards(filter, EventSpecs.ownedBy(userId), page, size);
+        var spec = EventSpecs.fromFilter(filter, CastingDeadlines.today()).and(EventSpecs.ownedBy(userId));
+        return searchCards(spec, MY_EVENTS_ORDER, page, size);
     }
 
-    private SliceResponse<EventCardResponse> searchCards(EventFilter filter, Specification<EventEntity> scope, int page, int size) {
+    // The catalog passes Sort.unsorted(): its order is applied by EventSpecs.catalogOrder.
+    private SliceResponse<EventCardResponse> searchCards(Specification<EventEntity> spec, Sort sort, int page, int size) {
         int ps = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
 
-        LocalDate today = CastingDeadlines.today();
-        var spec = EventSpecs.fromFilter(filter, today);
-        if (scope != null) spec = spec.and(scope);
-        spec = spec.and(EventSpecs.fetchEventType()).and(EventSpecs.catalogOrder(today));
-
-        // Unsorted on purpose: the catalog order is applied by EventSpecs.catalogOrder.
-        var result = eventRepository.findAll(spec, PageRequest.of(page, ps));
+        var result = eventRepository.findAll(spec.and(EventSpecs.fetchEventType()), PageRequest.of(page, ps, sort));
 
         List<EventCardResponse> items = result.getContent().stream()
             .map(eventMapper::toCardResponse)

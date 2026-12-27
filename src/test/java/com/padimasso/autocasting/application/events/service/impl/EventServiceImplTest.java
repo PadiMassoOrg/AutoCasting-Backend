@@ -22,6 +22,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.time.LocalDate;
@@ -187,7 +188,7 @@ class EventServiceImplTest {
     }
 
     @Test
-    void searchMine_clampsPageSizeAndKeepsTheCatalogOrderInTheSpecification() {
+    void searchMine_clampsPageSizeAndOrdersByNewestCreatedFirst() {
         UserEntity owner = new UserEntity();
         owner.setId(UUID.randomUUID());
         when(authContext.getCurrentUserOrThrow()).thenReturn(owner);
@@ -198,7 +199,7 @@ class EventServiceImplTest {
 
         Pageable pageable = capturePageable();
         assertEquals(MAX_PAGE_SIZE, pageable.getPageSize());
-        assertFalse(pageable.getSort().isSorted());
+        assertEquals(Sort.by(Sort.Order.desc("createdAt"), Sort.Order.asc("id")), pageable.getSort());
     }
 
     @Test

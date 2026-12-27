@@ -38,4 +38,16 @@ class SupabasePublicUrlsTest {
         assertNull(SupabasePublicUrls.objectKey(null, BUCKET));
         assertNull(SupabasePublicUrls.objectKey(BASE + "events/u-1/a.webp", null));
     }
+
+    @Test
+    void bucketPrefix_buildsThePublicPrefixIgnoringTrailingSlashes() {
+        assertEquals("https://x.supabase.co/storage/v1/object/public/media/",
+            SupabasePublicUrls.bucketPrefix("https://x.supabase.co//", " media "));
+    }
+
+    @Test
+    void bucketPrefix_isNullWhenAValueIsMissing() {
+        assertNull(SupabasePublicUrls.bucketPrefix(null, "media"));
+        assertNull(SupabasePublicUrls.bucketPrefix("https://x.supabase.co", " "));
+    }
 }
