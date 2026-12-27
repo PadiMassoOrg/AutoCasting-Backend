@@ -51,4 +51,8 @@ public interface SiteMetadataResolver {
     CurrencyOptionEntity resolveCurrencyOrThrow(UUID id);
 
     CurrencyOptionEntity resolveCurrencyByCodeOrThrow(String stringCode);
+
+    EventTypeOptionEntity resolveEventTypeOrThrow(UUID id);
+
+    EntryAccessOptionEntity resolveEntryAccessOrThrow(UUID id);
 }

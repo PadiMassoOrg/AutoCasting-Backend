@@ -7,4 +7,5 @@ public enum EntityType {
     CASTING,
     CASTING_ROLE,
     PLAN,
+    EVENT,
 }

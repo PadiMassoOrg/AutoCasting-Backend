@@ -31,6 +31,9 @@ public class AppConstants {
     // Database
     public static final String TALENT_DATABASE_API_URL = BASE_API_URL + "/talent-database";
     public static final String CASTING_DATABASE_API_URL = BASE_API_URL + "/castings-database";
+    // Events
+    public static final String EVENTS_API_URL = BASE_API_URL + "/events";
+    public static final String MY_EVENTS_API_URL = EVENTS_API_URL + "/mine";
     // Talent
     public static final String TALENT_PROFILE_API_URL = BASE_API_URL + "/talent";
     public static final String TALENT_CASTING_APPLICATIONS_URL = TALENT_PROFILE_API_URL + "/applications";
@@ -54,6 +57,10 @@ public class AppConstants {
     public static final String ADMIN_CASTING_ROLES_API_URL = ADMIN_CASTINGS_API_URL + "/roles";
     public static final String ADMIN_CASTING_ROLE_API_URL = ADMIN_CASTING_ROLES_API_URL + "/{roleId}";
     public static final String ADMIN_CASTING_ROLE_DUPLICATE_API_URL = ADMIN_CASTING_ROLE_API_URL + "/duplicate";
+    public static final String ADMIN_EVENTS_API_URL = ADMIN_API_URL + "/events";
+    public static final String ADMIN_EVENT_API_URL = ADMIN_EVENTS_API_URL + "/{eventId}";
+    public static final String ADMIN_EVENT_DETAILS_API_URL = ADMIN_EVENTS_API_URL + "/{slug}/details";
+    public static final String ADMIN_EVENTS_DELETE_EXPIRED_API_URL = ADMIN_EVENTS_API_URL + "/delete-expired";
     public static final String ADMIN_CASTINGS_CLOSE_EXPIRED_API_URL = ADMIN_CASTINGS_API_URL + "/close-expired";
     public static final String ADMIN_USER_TALENT_PROFILE_API_URL = ADMIN_USERS_API_URL + "/{userId}/profiles/talent";
     public static final String ADMIN_USER_TALENT_MEDIA_API_URL = ADMIN_USER_TALENT_PROFILE_API_URL + "/media/{slot}";
@@ -113,6 +120,9 @@ public class AppConstants {
     public static final String PROPOSAL_TYPE_CASTING = "sitemetadata.proposal_type.casting";
     public static final UUID PROPOSALS_SYSTEM_USER_ID = UUID.fromString("00000000-0000-0000-0000-000000000a01");
     public static final UUID PROPOSALS_SYSTEM_EMPLOYER_PROFILE_ID = UUID.fromString("00000000-0000-0000-0000-000000000a02");
+    // Events
+    public static final String ENTRY_ACCESS_FREE_WITH_RESERVATION = "sitemetadata.entry_access.free_with_reservation";
+    public static final String ENTRY_ACCESS_ONLINE = "sitemetadata.entry_access.online";
     // Application
     public static final String CASTING_APPLICATION_STATUS_BLANK = "sitemetadata.application_status.blank";
     public static final String CASTING_APPLICATION_STATUS_VIEWED = "sitemetadata.application_status.viewed";

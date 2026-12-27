@@ -40,6 +40,9 @@
 --   * asd30: dado de baja por un admin (sin token ni envíos previos; "Lista de emails" = no)
 --   asd21/asd22/asd23 tienen token de baja fijo `seed-unsub-<usuario>` para probar el link
 --   /unsubscribe/<token> del Frontend (ej. /unsubscribe/seed-unsub-asd22).
+-- - 37 events demo (8 terminados, 7 en curso, 22 futuros; FREE / FREE_WITH_RESERVATION / PAY_AT_DOOR / ONLINE) con fechas relativas a hoy, para probar el catálogo público, su orden y el botón de Admin "Eliminar eventos terminados"
+-- - "Mis Eventos" (GET /events/mine): asd@asd.com tiene 11 eventos visibles (pagina con 9 en desktop y 6 en mobile),
+--   asd25 (employer puro) tiene 1 (el evento es del user, no del profile) y asd5 no tiene ninguno (estado vacío)
 --
 -- - los employers seed no tienen logo (image_url NULL); las fotos de talent usan URLs externas (Pexels).
 --   El seed no escribe URLs de Supabase Storage.
@@ -59,6 +62,9 @@ DROP PROCEDURE IF EXISTS public.seed_demo_30_users_3_employers();
 CREATE PROCEDURE public.seed_demo_30_users_3_employers()
 LANGUAGE plpgsql
 AS $proc$
+DECLARE
+  -- "Hoy" de negocio (America/Argentina/Buenos_Aires por defecto, como CastingDeadlines), no el del servidor.
+  v_today date := (NOW() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date;
 BEGIN
 -- ============================================================
 -- DEMO SEED (DEV/TEST)
@@ -69,6 +75,9 @@ BEGIN
 -- - cada role de casting PUBLISHED recibe entre 3 y 16 applicants (distribución determinística)
 -- - asd@asd.com (dual-mode) aplica a 15 castings PUBLISHED distintos como talent
 -- - legal_acceptances para current TERMS + PRIVACY (locale=es) en los usuarios seed
+-- - 37 events demo (8 terminados, 7 en curso, 22 futuros; FREE / FREE_WITH_RESERVATION / PAY_AT_DOOR / ONLINE) con fechas relativas a hoy, para probar el catálogo público, su orden y el botón de Admin "Eliminar eventos terminados"
+-- - "Mis Eventos" (GET /events/mine): asd@asd.com tiene 11 eventos visibles (pagina con 9 en desktop y 6 en mobile),
+--   asd25 (employer puro) tiene 1 (el evento es del user, no del profile) y asd5 no tiene ninguno (estado vacío)
 --
 -- Reejecutable (idempotente) en cualquier momento, con backend levantado o no.
 -- ============================================================
@@ -1580,6 +1589,94 @@ JOIN public.skills s ON s.string_code = role_skills.skill_code
 ON CONFLICT (casting_role_id, skill_id) DO NOTHING;
 
 -- ------------------------------------------------------------
+-- 3.5) Eventos demo (módulo Events, AI-92). Owner = user (cualquier modo), no profile.
+--    37 eventos para probar el orden del catálogo público (solo end_date >= hoy, nunca eventos pasados):
+--      * 8 terminados (no existen para nadie: ni en el catálogo ni por slug, que responde 404; el Admin
+--        los lista hasta que se usa "Eliminar eventos terminados", que los marca deleted = true),
+--        7 en curso (start <= hoy <= end) y 22 futuros.
+--      * Orden esperado del catálogo: primero lo que está en curso o empieza hoy, por fin más cercano
+--        ("última oportunidad"); después los futuros por fecha de inicio. Empates: fin más cercano y, si
+--        siguen empatados, el creado más recientemente.
+--          1 Ensayo abierto (fin hoy, creado hace 5h)      2 Maratón (fin hoy, creado hace 300h)
+--          3 Medea (fin mañana)   4 Ciclo de cine (fin +3)   5 Muestra abierta (fin +5)
+--          6 Festival (fin +6)    7 Bernarda Alba (fin +40)
+--          8 Noche de improvisación (+1)
+--          9 Lectura (+2, creada hace 2h)  10 Workshop (+2, creado hace 100h)  11 Seminario (+2 a +4)
+--          12 Documental (+5) ... Gala (+30, fin +30) antes que Residencia (+30, fin +75) ... Casting musical (+90)
+--    "Mis Eventos": los 9 eventos que empiezan después de +90 (8 de asd@asd.com y 1 de asd25) existen para
+--    probar la lista propia sin alterar el orden documentado arriba. asd@asd.com queda con 11 eventos visibles
+--    (más que una página en desktop y en mobile) y 1 terminado que tampoco ve; asd25 (employer puro, nunca usó
+--    el modo talent) ve el suyo igual; asd5 no tiene eventos.
+--    Las fechas se calculan desde "hoy" en la zona de negocio (v_today, igual que CastingDeadlines) y
+--    created_at desde NOW(): cada ejecución las corre, así nunca quedan datos viejos ni inconsistentes.
+--    Slugs E-DEMO-NN estables entre ejecuciones (dependen del orden de la lista, no de la fecha).
+--    Cada evento tiene un tipo (sitemetadata.event_type, buscado por string_code) y entre todos cubren los 11.
+--    Mezcla de acceso FREE / FREE_WITH_RESERVATION / PAY_AT_DOOR / ONLINE; los dos con reserva usan link https://
+--    (ticket_url) o teléfono (reservation_phone, V66), nunca ambos, y de dates_info / description
+--    presentes y ausentes (ambos son opcionales).
+--    image_url = placeholder del tipo (event_type_option.placeholder_image_url, V65), igual que un evento
+--    creado sin imagen propia.
+-- ------------------------------------------------------------
+DELETE FROM public.events e
+USING tmp_seed_user_ids u
+WHERE e.user_id = u.user_id;
+
+INSERT INTO public.events (
+  id, user_id, slug, name, event_type_option_id, entry_access_option_id, ticket_url, reservation_phone, start_date, end_date, dates_info, location, image_url, description,
+  created_at, created_by, modified_at, modified_by, deleted
+)
+SELECT
+  gen_random_uuid(), u.user_id,
+  format('E-DEMO-%s', LPAD(row_number() OVER (ORDER BY v.start_offset, v.end_offset, v.name)::text, 2, '0')),
+  v.name, et.id, ao.id, v.ticket_url, v.reservation_phone,
+  v_today + v.start_offset, v_today + v.end_offset, v.dates_info, v.location,
+  et.placeholder_image_url,
+  v.description,
+  NOW() - make_interval(hours => v.created_hours_ago), 'SEED_DEMO', NOW(), 'SEED_DEMO', false
+FROM (VALUES
+  ('asd1@asd.com', 'Ciclo de cortometrajes independientes', 'film', 'PAY_AT_DOOR', NULL::text, NULL::text, -45, -40, 2400, 'Mar-Dom 21:00hs', 'Cine Gaumont, Buenos Aires', 'Terminó hace semanas: no debe verse en el catálogo por defecto.'),
+  ('asd@asd.com', 'Muestra de escenas — Taller de actuación', 'theatre', 'FREE', NULL::text, NULL::text, -6, -1, 500, 'Ver-Dom 19:00hs', 'Teatro del Abasto, Buenos Aires', 'Terminó ayer: tampoco aparece por defecto.'),
+  ('asd2@asd.com', 'Festival de cine de verano', 'film', 'ONLINE', 'https://www.instagram.com', NULL::text, -200, -190, 5000, 'Todos los días 21:00hs', 'Anfiteatro Municipal, Mar del Plata', 'Terminó hace meses.'),
+  ('asd3@asd.com', 'Seminario intensivo de clown', 'circus', 'PAY_AT_DOOR', NULL::text, NULL::text, -95, -93, 2300, NULL::text, 'Espacio Callejón, Buenos Aires', NULL::text),
+  ('asd4@asd.com', 'Audición abierta para coro', 'music', 'FREE', NULL::text, NULL::text, -60, -60, 1500, 'Sáb 10:00hs', 'Teatro Colón, Buenos Aires', 'Audición de un solo día.'),
+  ('asd10@asd.com', 'Ciclo de lecturas en voz alta', 'cultural', 'FREE', NULL::text, NULL::text, -21, -14, 600, 'Lun-Dom 18:00hs', 'Biblioteca Nacional, Buenos Aires', NULL::text),
+  ('asd20@asd.com', 'Taller de maquillaje para escena', 'workshop', 'ONLINE', 'https://www.instagram.com', NULL::text, -9, -8, 250, 'Sáb-Dom 15:00hs', 'Estudio Sur, Córdoba', 'Dos jornadas prácticas.'),
+  ('asd1@asd.com', 'Función única de teatro leído', 'theatre', 'PAY_AT_DOOR', NULL::text, NULL::text, -2, -2, 80, 'Anteayer 20:00hs', 'Sala Hugo del Carril, Rosario', NULL::text),
+  ('asd10@asd.com', 'Maratón de casting para publicidad', 'other', 'FREE', NULL::text, NULL::text, -10, 0, 300, 'Todos los días 10:00-18:00hs', 'Estudios Pampa, Buenos Aires', NULL::text),
+  ('asd1@asd.com', 'Temporada de "Medea" en el Teatro Cervantes', 'theatre', 'PAY_AT_DOOR', NULL::text, NULL::text, -30, 1, 700, 'Jueves a Domingos 20:30hs', 'Teatro Cervantes, Buenos Aires', 'Última función mañana.'),
+  ('asd2@asd.com', 'Ciclo de cine argentino', 'film', 'ONLINE', 'https://www.instagram.com', NULL::text, -3, 3, 50, NULL::text, 'Cine Gaumont, Buenos Aires', 'Entradas anticipadas online.'),
+  ('asd20@asd.com', 'Muestra abierta de fin de ciclo', 'art', 'FREE', NULL::text, NULL::text, 0, 5, 10, 'Todos los días 18:00hs', 'Escuela de Actores, Rosario', 'Empieza hoy y dura seis días.'),
+  ('asd3@asd.com', 'Festival de teatro independiente', 'theatre', 'ONLINE', 'https://www.instagram.com', NULL::text, -1, 6, 120, 'Todos los días 20:30hs', 'Teatro El Cubo, Buenos Aires', 'Ocho jornadas con obras de elencos independientes.'),
+  ('asd@asd.com', 'Temporada de "La Casa de Bernarda Alba"', 'theatre', 'PAY_AT_DOOR', NULL::text, NULL::text, -20, 40, 900, 'Lunes y Martes 20:30hs, Miércoles y Jueves 14:30hs', 'Teatro San Martín, CABA', 'Temporada larga: el evento en curso que más tarda en terminar.'),
+  ('asd4@asd.com', 'Ensayo abierto con elenco', 'theatre', 'FREE', NULL::text, NULL::text, 0, 0, 5, 'Hoy 19:00hs', 'Sala Hugo del Carril, Rosario', NULL::text),
+  ('asd10@asd.com', 'Noche de improvisación teatral', 'comedy', 'PAY_AT_DOOR', NULL::text, NULL::text, 1, 1, 20, 'Mañana 21:30hs', 'Espacio Callejón, Buenos Aires', 'Show de improvisación con elenco rotativo.'),
+  ('asd1@asd.com', 'Workshop de casting frente a cámara', 'workshop', 'ONLINE', 'https://www.instagram.com', NULL::text, 2, 2, 100, 'Sáb 15:00hs', 'Estudio Palermo, Buenos Aires', 'Entrenamiento intensivo de self-tape.'),
+  ('asd2@asd.com', 'Lectura dramatizada de guion original', 'cultural', 'FREE_WITH_RESERVATION', 'https://www.instagram.com', NULL::text, 2, 2, 2, 'Sáb 18:00hs', 'Sala Hugo del Carril, Rosario', NULL::text),
+  ('asd3@asd.com', 'Seminario de voz y dicción', 'workshop', 'ONLINE', NULL::text, '+54 341 555 0103', 2, 4, 60, 'Sáb a Lun 19:30hs', 'Casa de la Cultura, Rosario', 'Tres encuentros sobre técnica vocal para actores.'),
+  ('asd20@asd.com', 'Presentación de documental "Sur"', 'film', 'FREE', NULL::text, NULL::text, 5, 5, 40, NULL::text, 'Cine Teatro Córdoba, Córdoba', 'Proyección y charla con el equipo realizador.'),
+  ('asd10@asd.com', 'Feria de representantes y talentos', 'other', 'PAY_AT_DOOR', NULL::text, NULL::text, 7, 8, 200, 'Sáb-Dom 11:00-20:00hs', 'Centro Cultural Konex, Buenos Aires', 'Encuentro entre agencias, castineras y talentos.'),
+  ('asd4@asd.com', 'Clase abierta de actuación para cámara', 'workshop', 'FREE_WITH_RESERVATION', NULL::text, '+54 11 5555 0101', 14, 14, 30, 'Mié 18:30hs', 'Estudio Sur, Córdoba', NULL::text),
+  ('asd@asd.com', 'Stand-up y microteatro', 'comedy', 'PAY_AT_DOOR', NULL::text, NULL::text, 15, 15, 15, 'Vie 22:00hs', 'Microteatro Palermo, Buenos Aires', 'Doble función: stand-up y microteatro.'),
+  ('asd1@asd.com', 'Taller de escritura de monólogos', 'workshop', 'ONLINE', 'https://www.instagram.com', NULL::text, 18, 20, 80, 'Jue-Sáb 17:00hs', 'Espacio Dumont, Córdoba', 'Cómo escribir y defender un monólogo para audiciones.'),
+  ('asd2@asd.com', 'Gala de premios del teatro off', 'cultural', 'PAY_AT_DOOR', NULL::text, NULL::text, 30, 30, 25, 'Sáb 21:00hs', 'Teatro Colón, Buenos Aires', 'Entrega de premios con cena show.'),
+  ('asd20@asd.com', 'Residencia de dirección de actores', 'workshop', 'ONLINE', 'https://www.instagram.com', NULL::text, 30, 75, 150, NULL::text, 'Escuela de Dirección, Buenos Aires', 'Mismo inicio que la gala, termina mucho después.'),
+  ('asd3@asd.com', 'Muestra de fin de año — Escuela de actores', 'dance', 'FREE', NULL::text, NULL::text, 45, 47, 90, 'Vie-Dom 20:00hs', 'Escuela de Actores, Rosario', 'Muestras de egresados de la escuela.'),
+  ('asd@asd.com', 'Casting abierto para teatro musical', 'musical', 'PAY_AT_DOOR', NULL::text, NULL::text, 90, 90, 3, 'Sáb 10:00hs', 'Teatro Gran Rex, Buenos Aires', NULL::text),
+  ('asd@asd.com', 'Ciclo de jazz en vivo', 'music', 'PAY_AT_DOOR', NULL::text, NULL::text, 100, 102, 12, 'Jue-Sáb 22:00hs', 'Thelonious Club, Buenos Aires', 'Tres noches de jazz con músicos invitados.'),
+  ('asd@asd.com', 'Taller de danza contemporánea', 'dance', 'ONLINE', 'https://www.instagram.com', NULL::text, 105, 107, 30, 'Vie-Dom 10:00hs', 'Estudio Ciclo, Buenos Aires', NULL::text),
+  ('asd@asd.com', 'Varieté de circo a la gorra', 'circus', 'FREE', NULL::text, NULL::text, 110, 110, 45, NULL::text, 'Plaza Dorrego, Buenos Aires', 'Función al aire libre para toda la familia.'),
+  ('asd@asd.com', 'Muestra de fotografía escénica', 'art', 'FREE_WITH_RESERVATION', NULL::text, '+54 11 5555 0102', 115, 130, 70, 'Todos los días 12:00-20:00hs', 'Centro Cultural Recoleta, Buenos Aires', 'Retratos de elencos argentinos.'),
+  ('asd@asd.com', 'Estreno de "El Avaro"', 'theatre', 'PAY_AT_DOOR', NULL::text, NULL::text, 120, 150, 90, 'Mié a Dom 20:00hs', 'Teatro Regio, Buenos Aires', NULL::text),
+  ('asd25@asd.com', 'Convocatoria abierta de productora', 'other', 'FREE', NULL::text, NULL::text, 120, 121, 48, 'Lun-Mar 10:00-17:00hs', 'Estudios Baires, Don Torcuato', 'Creado por un employer puro: aparece en su "Mis Eventos" aunque nunca usó el modo talent.'),
+  ('asd@asd.com', 'Comedia musical infantil', 'musical', 'ONLINE', NULL::text, '+54 11 5555 0104', 125, 140, 110, 'Sáb-Dom 16:00hs', 'Teatro Astral, Buenos Aires', 'Funciones de fin de semana.'),
+  ('asd@asd.com', 'Proyección de cortos de egresados', 'film', 'FREE', NULL::text, NULL::text, 135, 135, 130, 'Vie 19:00hs', 'Cine Lorca, Buenos Aires', NULL::text),
+  ('asd@asd.com', 'Jornada de stand-up para principiantes', 'comedy', 'PAY_AT_DOOR', NULL::text, NULL::text, 145, 145, 160, NULL::text, 'Paseo La Plaza, Buenos Aires', 'Abierto a quien quiera probar su primer set.')
+) AS v(owner_email, name, event_type, entry_access, ticket_url, reservation_phone, start_offset, end_offset, created_hours_ago, dates_info, location, description)
+JOIN tmp_seed_user_ids u ON u.email = v.owner_email
+JOIN public.event_type_option et ON et.string_code = 'sitemetadata.event_type.' || v.event_type
+JOIN public.entry_access_option ao ON ao.string_code = 'sitemetadata.entry_access.' || lower(v.entry_access);
+
+-- ------------------------------------------------------------
 -- 4) Aplicaciones talent -> roles de castings PUBLISHED (draft no recibe applicants)
 --    objetivo: entre 3 y 15 applicants por role (hasta 16 en los roles donde además aplica
 --    asd@asd.com como parte de sus 15 aplicaciones garantizadas, ver más abajo)
@@ -1712,6 +1809,151 @@ JOIN tmp_submission_notes_pool snp
 -- ------------------------------------------------------------
 -- 5) Validaciones fuertes post-seed
 -- ------------------------------------------------------------
+IF (
+  SELECT COUNT(*)
+  FROM public.events e
+  JOIN tmp_seed_user_ids u ON u.user_id = e.user_id
+  WHERE e.deleted = false
+) <> 37 THEN
+  RAISE EXCEPTION 'Seed inválido: cantidad de events seed distinta de 37';
+END IF;
+
+IF (
+  SELECT COUNT(*) FILTER (WHERE e.end_date < v_today)
+  FROM public.events e
+  JOIN tmp_seed_user_ids u ON u.user_id = e.user_id
+  WHERE e.deleted = false
+) <> 8 THEN
+  RAISE EXCEPTION 'Seed inválido: events terminados esperados (8) no coinciden';
+END IF;
+
+IF (
+  SELECT COUNT(*) FILTER (WHERE e.start_date <= v_today AND e.end_date >= v_today)
+  FROM public.events e
+  JOIN tmp_seed_user_ids u ON u.user_id = e.user_id
+  WHERE e.deleted = false
+) <> 7 THEN
+  RAISE EXCEPTION 'Seed inválido: events en curso esperados (7) no coinciden';
+END IF;
+
+IF (
+  SELECT COUNT(*) FILTER (WHERE e.start_date > v_today)
+  FROM public.events e
+  JOIN tmp_seed_user_ids u ON u.user_id = e.user_id
+  WHERE e.deleted = false
+) <> 22 THEN
+  RAISE EXCEPTION 'Seed inválido: events futuros esperados (22) no coinciden';
+END IF;
+
+-- "Mis Eventos" (GET /events/mine): mismos filtros de visibilidad que el catálogo, acotados al user.
+IF (
+  SELECT COUNT(*)
+  FROM public.events e
+  JOIN public.users u ON u.id = e.user_id
+  WHERE u.email = 'asd@asd.com' AND e.deleted = false AND e.end_date >= v_today
+) <> 11 THEN
+  RAISE EXCEPTION 'Seed inválido: asd@asd.com debe tener 11 events visibles en Mis Eventos (más de una página)';
+END IF;
+
+IF (
+  SELECT COUNT(*)
+  FROM public.events e
+  JOIN public.users u ON u.id = e.user_id
+  WHERE u.email = 'asd25@asd.com' AND e.deleted = false AND e.end_date >= v_today
+) <> 1 THEN
+  RAISE EXCEPTION 'Seed inválido: asd25 (employer puro) debe tener 1 event visible en Mis Eventos';
+END IF;
+
+IF EXISTS (
+  SELECT 1
+  FROM public.events e
+  JOIN public.users u ON u.id = e.user_id
+  WHERE u.email = 'asd5@asd.com'
+) THEN
+  RAISE EXCEPTION 'Seed inválido: asd5 no debe tener events (estado vacío de Mis Eventos)';
+END IF;
+
+-- Cada tipo de evento (sitemetadata.event_type) debe usarse al menos una vez.
+IF (
+  SELECT COUNT(DISTINCT e.event_type_option_id)
+  FROM public.events e
+  JOIN tmp_seed_user_ids u ON u.user_id = e.user_id
+) <> (SELECT COUNT(*) FROM public.event_type_option WHERE deleted = false) THEN
+  RAISE EXCEPTION 'Seed inválido: events seed no cubren todos los tipos de evento';
+END IF;
+
+-- Cada evento seed usa el placeholder de su tipo (V65) y todo ticket_url es http(s), como exige la API.
+IF EXISTS (
+  SELECT 1
+  FROM public.events e
+  JOIN tmp_seed_user_ids u ON u.user_id = e.user_id
+  JOIN public.event_type_option et ON et.id = e.event_type_option_id
+  WHERE e.image_url IS DISTINCT FROM et.placeholder_image_url
+     OR (e.ticket_url IS NOT NULL AND e.ticket_url !~ '^https?://')
+) THEN
+  RAISE EXCEPTION 'Seed inválido: events seed deben usar el placeholder de su tipo y ticket_url http(s)';
+END IF;
+
+-- dates_info y description son opcionales: el seed debe incluir eventos con y sin ellos.
+IF (
+  SELECT COUNT(*) FILTER (WHERE e.dates_info IS NULL)
+  FROM public.events e
+  JOIN tmp_seed_user_ids u ON u.user_id = e.user_id
+  WHERE e.deleted = false
+) NOT BETWEEN 1 AND 36 THEN
+  RAISE EXCEPTION 'Seed inválido: events seed deben mezclar con y sin dates_info';
+END IF;
+
+IF (
+  SELECT COUNT(*) FILTER (WHERE e.description IS NULL)
+  FROM public.events e
+  JOIN tmp_seed_user_ids u ON u.user_id = e.user_id
+  WHERE e.deleted = false
+) NOT BETWEEN 1 AND 36 THEN
+  RAISE EXCEPTION 'Seed inválido: events seed deben mezclar con y sin description';
+END IF;
+
+-- Gratis con reserva y Pago online llevan exactamente un contacto (ticket_url o reservation_phone); el resto
+-- ninguno. La base solo impide los dos juntos (V66): el resto se valida acá para el seed, igual que la API.
+IF (
+  SELECT COUNT(*)
+  FROM public.events e
+  JOIN public.entry_access_option ao ON ao.id = e.entry_access_option_id
+  JOIN tmp_seed_user_ids u ON u.user_id = e.user_id
+  WHERE e.deleted = false
+    AND (ao.string_code IN ('sitemetadata.entry_access.free_with_reservation', 'sitemetadata.entry_access.online'))
+        <> (e.ticket_url IS NOT NULL OR e.reservation_phone IS NOT NULL)
+) <> 0 THEN
+  RAISE EXCEPTION 'Seed inválido: solo Gratis con reserva y Pago online llevan link o teléfono de reserva';
+END IF;
+
+IF (
+  SELECT COUNT(DISTINCT e.entry_access_option_id)
+  FROM public.events e
+  JOIN tmp_seed_user_ids u ON u.user_id = e.user_id
+  WHERE e.deleted = false
+) <> (SELECT COUNT(*) FROM public.entry_access_option WHERE deleted = false) THEN
+  RAISE EXCEPTION 'Seed inválido: events seed no cubren todos los tipos de acceso';
+END IF;
+
+-- Cada acceso con reserva debe tener eventos con link y con teléfono, para probar los dos medios.
+IF EXISTS (
+  SELECT 1
+  FROM public.entry_access_option ao
+  WHERE ao.string_code IN ('sitemetadata.entry_access.free_with_reservation', 'sitemetadata.entry_access.online')
+    AND NOT EXISTS (
+      SELECT 1 FROM public.events e JOIN tmp_seed_user_ids u ON u.user_id = e.user_id
+      WHERE e.deleted = false AND e.entry_access_option_id = ao.id AND e.ticket_url IS NOT NULL
+    )
+     OR ao.string_code IN ('sitemetadata.entry_access.free_with_reservation', 'sitemetadata.entry_access.online')
+    AND NOT EXISTS (
+      SELECT 1 FROM public.events e JOIN tmp_seed_user_ids u ON u.user_id = e.user_id
+      WHERE e.deleted = false AND e.entry_access_option_id = ao.id AND e.reservation_phone IS NOT NULL
+    )
+) THEN
+  RAISE EXCEPTION 'Seed inválido: Gratis con reserva y Pago online deben tener eventos con link y con teléfono';
+END IF;
+
 IF (SELECT COUNT(*) FROM public.users WHERE email = 'asd@asd.com') <> 1 THEN
   RAISE EXCEPTION 'Seed inválido: asd@asd.com no quedó en estado esperado';
 END IF;
